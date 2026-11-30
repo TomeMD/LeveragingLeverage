@@ -3,6 +3,7 @@ import pandas as pd
 from datetime import date
 from src.utils.utils import _show_day_range_slider, _leverage_dataset
 from src.backtest.utils import plot_backtest, translate_operation_days_to_dates, plot_wallet_chart
+from src.backtest.metrics import compute_metrics
 from src.backtest.strategy.builders import STRATEGY_BUILDERS
 from src.evaluation.configs import ENTRY_THRESHOLDS_SPACE
 
@@ -121,38 +122,25 @@ def render_backtest_result(start_day, end_day, strategy_params, input_dfs, resul
 
     cash = result["cash"]
     total_value = cash + invested_value
-    elapsed_days = end_day - start_day
 
-    # Compute base scenario
-    first_price = x1.loc[x1['Date'].idxmin(), 'Adj Close']
-    last_price = x1.loc[x1['Date'].idxmax(), 'Adj Close']
-    expected_value = initial_capital * last_price / first_price
-    base_debt_time = elapsed_days
-    base_debt_cost = initial_capital * base_debt_time * (debt_yield / 360)
-    base_net_value = expected_value - base_debt_cost
-    base_cagr = (max(base_net_value, 0.0) / initial_capital) ** (365 / elapsed_days) - 1
-
-
-    tuw = result["tuw"] / elapsed_days  # Normalise value as a percentage of total number of days
-    net_value = total_value - result["debt_cost"] - result["fees_paid"]
-    cagr = (max(net_value, 0.0) / initial_capital) ** (365 / elapsed_days) - 1
-    adjusted_cagr = (max(net_value, 0.0) / initial_capital) ** (365 / result['debt_time']) - 1
+    # Compute final metrics over the whole backtest period (the days range slider only affects the chart)
+    metrics = compute_metrics(result, x1, initial_capital, debt_yield)
 
     c1, c2, c3, c4, c5 = st.columns(5)
     c1.metric("Cash", f"{cash:,.2f} €")
     c2.metric("Fees", f"{result['fees_paid']:,.2f} €")
     c3.metric("Assets value", f"{invested_value:,.2f} €")
     c4.metric("Total value", f"{total_value:,.2f} €", delta=f"Debt cost: {-result['debt_cost']:,.2f} € ({result['debt_time']} days)", delta_color="inverse", delta_arrow="down")
-    c5.metric("Base scenario", f"{expected_value:,.2f} €", delta=f"Debt cost: {-base_debt_cost:,.2f} € ({base_debt_time} days)", delta_color="inverse", delta_arrow="down")
+    c5.metric("Base scenario", f"{metrics['base_scenario']:,.2f} €", delta=f"Debt cost: {-metrics['base_debt_cost']:,.2f} € ({metrics['base_debt_time']} days)", delta_color="inverse", delta_arrow="down")
 
     fig = plot_wallet_chart(assets)
     st.plotly_chart(fig, width='stretch')
 
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("CAGR", f"{cagr:,.2%}")
-    c2.metric("Adjusted CAGR", f"{adjusted_cagr:,.2%}")
-    c3.metric("Time Under Water", f"{tuw:,.2%}")
-    c4.metric("Base CAGR", f"{base_cagr:,.2%}")
+    c1.metric("CAGR", f"{metrics['cagr']:,.2%}")
+    c2.metric("Adjusted CAGR", f"{metrics['adjusted_cagr']:,.2%}")
+    c3.metric("Time Under Water", f"{metrics['tuw']:,.2%}")
+    c4.metric("Base CAGR", f"{metrics['base_cagr']:,.2%}")
 
 
 def update_data(start_date, end_date, df):

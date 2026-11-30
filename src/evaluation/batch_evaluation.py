@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from src.utils.utils import _leverage_dataset
+from src.backtest.metrics import compute_metrics
 
 # ============================================================
 # Static configuration values
@@ -47,25 +48,8 @@ class BacktestSummary:
 def retrieve_backtest_results(strategy, input_data):
     result = strategy.backtest()
 
-    # Get elapsed time and price movement over period
-    x1 = input_data["x1"]
-    first_price, last_price = x1.loc[x1['Date'].idxmin(), 'Adj Close'], x1.loc[x1['Date'].idxmax(), 'Adj Close']
-    start_day, end_day = int(x1['Days'].min()), int(x1['Days'].max())
-    elapsed_days = end_day - start_day
-
-    # Compute additional metrics
-    result["gross_value"] = result["cash"] + sum([result[a].get_invested_value() for a in result["assets"]])
-    result["tuw"] /= elapsed_days  # Normalise value as a percentage of total number of days
-    net_value = result["gross_value"] - result["debt_cost"] - result["fees_paid"]
-    result["cagr"] = (max(net_value, 0.0) / INITIAL_CAPITAL) ** (365 / elapsed_days) - 1
-    result["adjusted_cagr"] = (max(net_value, 0.0) / INITIAL_CAPITAL) ** (365 / result["debt_time"]) - 1 if result["debt_time"] > 0 else result["cagr"]
-
-    # Add baseline scenario metrics
-    result["base_scenario"] = INITIAL_CAPITAL * last_price / first_price
-    result["base_debt_time"] = elapsed_days
-    result["base_debt_cost"] = INITIAL_CAPITAL * elapsed_days * (DEBT_YIELD / 360)
-    net_value = result["base_scenario"] - result["base_debt_cost"] - max(INITIAL_CAPITAL * 0.0012, 1.0)
-    result["base_cagr"] = (max(net_value, 0.0) / INITIAL_CAPITAL) ** (365 / elapsed_days) - 1
+    # Add final metrics (gross value, normalised TUW, CAGRs and baseline scenario)
+    result.update(compute_metrics(result, input_data["x1"], INITIAL_CAPITAL, DEBT_YIELD))
 
     return result
 
