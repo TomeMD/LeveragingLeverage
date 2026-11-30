@@ -6,9 +6,6 @@ from src.backtest import backtest
 from src.evaluation import evaluation
 from src.paths import ensure_project_dirs
 
-# Set project directory in session state
-st.session_state['PROJECT_DIR'] = os.path.realpath(os.path.dirname(os.path.dirname(__file__)))
-
 # Set Streamlit page configuration
 st.set_page_config(page_title="Leverage Strategy", page_icon="📈", layout="wide")
 
