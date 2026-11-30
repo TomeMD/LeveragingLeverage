@@ -1,7 +1,10 @@
 @echo off
 
-:: Create virtual environment
-call python -m venv my_venv
+:: Move to project directory, so the script works when launched from alternative locations
+cd /d "%~dp0"
+
+:: Create virtual environment (only the first time)
+if not exist my_venv call python -m venv my_venv
 
 :: Activate virtual environment
 call my_venv\Scripts\activate.bat

@@ -13,7 +13,7 @@ A compact backtesting framework for medium-term trading strategies, built to eva
 
 ## Quick guide
 
-You must have `python >= 3.8` installed along with support with python virtual environment. To start the web service you just have to run the proper script depending on your operating system.
+You must have `python >= 3.12` installed along with support with python virtual environment. To start the web service you just have to run the proper script depending on your operating system.
 
 Windows:
 

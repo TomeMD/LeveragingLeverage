@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-PROJECT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE}")")
+set -e
+
+PROJECT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
+
+# Move to project directory, so the script works when launched from alternative locations
+cd "${PROJECT_DIR}"
 
 # Create virtual environment
-python -m venv my_venv
+if [ ! -d my_venv ]; then
+    python3 -m venv my_venv
+fi
 
 # Activate virtual environment
 source my_venv/bin/activate
@@ -14,4 +21,4 @@ pip install -r requirements.txt
 export PYTHONPATH="${PROJECT_DIR}:${PYTHONPATH}"
 
 # Start application
-streamlit run "${PROJECT_DIR}/src/streamlit_app.py"
+streamlit run src/streamlit_app.py
