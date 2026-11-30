@@ -2,6 +2,7 @@ import os
 import streamlit as st
 import numpy as np
 
+from src.paths import LOGS_DIR
 from src.backtest.strategy.Strategy import Strategy
 from src.backtest.strategy.Asset import Asset
 from src.backtest.strategy.Wallet import Wallet
@@ -33,8 +34,8 @@ class ThresholdsStrategy(Strategy):
 
         # Initialise logs directory
         if not os.path.exists("logs") or not os.path.isdir("logs"):
-            os.mkdir("logs")
-        self.log_path = f"logs/thresholds.log"
+            LOGS_DIR.mkdir(exist_ok=True)
+        self.log_path = LOGS_DIR / "thresholds.log"
 
     def has_higher_low(self, prices, t, lookback=120):
         if t < lookback + 2:

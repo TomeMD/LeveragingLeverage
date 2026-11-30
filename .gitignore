@@ -1,2 +1,6 @@
 my_venv/
 **/__pycache__/
+*.iml
+data/
+logs/
+.idea/

@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import os
 
+from src.paths import DATA_DIR, LOGS_DIR
 
 def _add_available_plot(title):
     if 'available_plots' not in st.session_state:
@@ -19,22 +20,20 @@ def _reset_session():
             del st.session_state[k]
 
 
+def _clear_dir(d):
+    if os.path.isdir(d):
+        for f in os.listdir(d):
+            file_path = d / f
+            if os.path.isfile(file_path):
+                os.remove(file_path)
+
+
 def _clear_logs():
-    project_dir = st.session_state['PROJECT_DIR']
-    logs_dir = f"{project_dir}/logs/"
-    # Clear logs
-    for f in os.listdir(f"{logs_dir}/"):
-        if os.path.isfile(f"{logs_dir}/{f}"):
-            os.remove(f"{logs_dir}/{f}")
+    _clear_dir(LOGS_DIR)
 
 
 def _clear_data():
-    project_dir = st.session_state['PROJECT_DIR']
-    data_dir = f"{project_dir}/data/"
-    # Clear data
-    for f in os.listdir(f"{data_dir}/"):
-        if os.path.isfile(f"{data_dir}/{f}"):
-            os.remove(f"{data_dir}/{f}")
+    _clear_dir(DATA_DIR)
 
 
 def _clear_data_and_logs():

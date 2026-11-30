@@ -1,5 +1,7 @@
 import pandas as pd
 import yfinance as yf
+from datetime import date
+from src.paths import DATA_DIR
 
 DEFAULT_DATE_COL = "date"
 
@@ -33,6 +35,6 @@ def download_dataset(ticker, interval, start_year, save=False):
     df['Days'] = (df['Date'] - df['Date'].min()).dt.days
 
     if save:
-        df.to_csv(f"data/{ticker}_{interval}_{start_year}_2025.csv")
+        df.to_csv(DATA_DIR / f"{ticker}_{interval}_{start_year}_{date.today().year}.csv")
 
     return df
