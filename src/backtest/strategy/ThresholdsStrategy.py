@@ -33,8 +33,7 @@ class ThresholdsStrategy(Strategy):
                 self.max_pcts[buy_type] = buy_pct
 
         # Initialise logs directory
-        if not os.path.exists("logs") or not os.path.isdir("logs"):
-            LOGS_DIR.mkdir(exist_ok=True)
+        LOGS_DIR.mkdir(exist_ok=True)
         self.log_path = LOGS_DIR / "thresholds.log"
 
     def has_higher_low(self, prices, t, lookback=120):

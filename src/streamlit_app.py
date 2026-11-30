@@ -4,7 +4,7 @@ from src.sidebar import sidebar
 from src.dashboard import dashboard
 from src.backtest import backtest
 from src.evaluation import evaluation
-from paths import ensure_project_dirs
+from src.paths import ensure_project_dirs
 
 # Set project directory in session state
 st.session_state['PROJECT_DIR'] = os.path.realpath(os.path.dirname(os.path.dirname(__file__)))
