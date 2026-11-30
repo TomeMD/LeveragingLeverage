@@ -136,8 +136,9 @@ class ThresholdsStrategy(Strategy):
             # If there is a previous leverage factor and asset rotation is activated
             if prev_factor in self.assets and prev_factor != lev_factor and self.rotate:
                 prev_asset = wallet.get_asset(prev_factor)
-                success, fees = prev_asset.rotate_buy(asset.get_ticker(), amount, t, current_dd)
+                success, fees, amount_bought = prev_asset.rotate_buy(asset.get_ticker(), amount, t, current_dd)
                 if success:
+                    wallet.receive(amount - amount_bought)  # Leftover from rounding to whole shares goes to cash
                     wallet.pay_fees(fees)
                     wallet.track_rotate(f"{lev_factor} to {prev_factor}", current_day)
                 else:
@@ -154,7 +155,8 @@ class ThresholdsStrategy(Strategy):
                 # The remaining amount is considered as "earnings" and will be invested in x1 ETF if possible
                 if earnings > 0.0:
                     prev_asset = wallet.get_asset("x1_save")
-                    success, fees = prev_asset.rotate_buy(asset.get_ticker(), earnings, t, current_dd)
+                    # x1_save allows fractional shares, so the whole amount is always bought on success
+                    success, fees, _ = prev_asset.rotate_buy(asset.get_ticker(), earnings, t, current_dd)
                     if success:
                         wallet.track_buy(f"x1_save", current_day)
                         wallet.pay_fees(fees)
@@ -177,23 +179,27 @@ class ThresholdsStrategy(Strategy):
                 if prev_factor in self.assets and prev_factor != lev_factor and self.rotate:
                     prev_asset = wallet.get_asset(prev_factor)
                     extra_cash = 0.0 if not prev_asset else prev_asset.get_extra_cash(t)
-                    if extra_cash > 0.0:
+                    # Only rotate if the target asset can be bought (e.g., it has not been knocked out)
+                    if extra_cash > 0.0 and asset.get_price(t) > 0.0:
                         amount_to_rotate = min(amount_to_invest, extra_cash)
                         amount_rotated, sell_fees = prev_asset.sell_amount(amount_to_rotate, t, asset.get_ticker())
-                        success, buy_fees = False, 0.0
                         if amount_rotated > 0.0:
-                            success, buy_fees = asset.rotate_buy(prev_asset.get_ticker(), amount_to_rotate, t, current_dd)
-                        if success:
-                            amount_to_invest -= amount_rotated
-                        wallet.track_rotate(f"{prev_factor} to {lev_factor}", current_day)
-                        wallet.pay_fees(sell_fees + buy_fees)
+                            success, buy_fees, amount_bought = asset.rotate_buy(prev_asset.get_ticker(), amount_rotated, t, current_dd)
+                            # Sold amount that could not be bought (failed buy or rounding to whole shares) goes to cash
+                            wallet.receive(amount_rotated - amount_bought)
+                            amount_to_invest -= amount_bought
+                            if success:
+                                wallet.track_rotate(f"{prev_factor} to {lev_factor}", current_day)
+                            else:
+                                wallet.track_sell(prev_factor, current_day)
+                            wallet.pay_fees(sell_fees + buy_fees)
 
                 # BUY WITH CASH
                 amount_to_invest = min(amount_to_invest, wallet.cash)
                 if amount_to_invest > 0.0:
-                    success, fees = asset.cash_buy(amount_to_invest, t, current_dd)
+                    success, fees, amount_bought = asset.cash_buy(amount_to_invest, t, current_dd)
                     if success:
-                        wallet.spend(amount_to_invest)
+                        wallet.spend(amount_bought)
                         wallet.pay_fees(fees)
                         wallet.track_buy(lev_factor, current_day)
 

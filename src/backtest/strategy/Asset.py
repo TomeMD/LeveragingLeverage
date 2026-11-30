@@ -174,6 +174,7 @@ class Asset:
         return max(self.invested_value - self.max_eur, 0)
 
     # Buy shares using cash
+    # Returns (success, fees, amount bought). Amount bought can be lower than amount_eur if fractional shares are not allowed
     def cash_buy(self, amount_eur, t, dd):
         # Check investment upper limit is not surpassed (max_eur should be >0, -1 means there is no limit)
         if 0 < self.max_eur < self.invested_eur + amount_eur:
@@ -182,26 +183,27 @@ class Asset:
         # Add buy
         buy_item = self.__buy(amount_eur, t, dd)
         if buy_item is None:
-            return False, 0.0
+            return False, 0.0, 0.0
 
         # Print buy info
         self.__log_and_print(f"Using cash to buy {amount_eur}€ of {self.ticker}")
         self.__print_buy(buy_item)
 
-        return True, buy_item['fees']
+        return True, buy_item['fees'], buy_item['amount']
 
     # Buy shares by rotating from higher leverage factors
+    # Returns (success, fees, amount bought). Amount bought can be lower than amount_eur if fractional shares are not allowed
     def rotate_buy(self, from_ticker, amount_eur, t, dd):
         # Add buy
         buy_item = self.__buy(amount_eur, t, dd)
         if buy_item is None:
-            return False, 0.0
+            return False, 0.0, 0.0
 
         # Print buy info
         self.__log_and_print(f"Rotating {amount_eur}€ from {from_ticker} to {self.ticker}")
         self.__print_buy(buy_item)
 
-        return True, buy_item['fees']
+        return True, buy_item['fees'], buy_item['amount']
 
     # Sell shares to rotate to higher leverage factors
     def sell_amount(self, amount_eur, t, to_ticker=None):
@@ -211,6 +213,7 @@ class Asset:
         # Avoid micro-trades
         if amount_eur < self.min_trade_value:
             self.__log_and_print(f"Sell amount {amount_eur}€ for {self.ticker} under min_trade_value {self.min_trade_value}. Skipping.")
+            return 0.0, 0.0
 
         pending_amount = amount_eur
         current_price = self.prices[t]
