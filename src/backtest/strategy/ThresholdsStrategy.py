@@ -214,17 +214,20 @@ class ThresholdsStrategy(Strategy):
             # Execute sells
             self.execute_sells(wallet, asset, lev_factor, buys_ready, t, current_dd, current_day, interactive)
 
-    def compute_debt_costs(self, wallet):
+    def compute_debt_costs(self, wallet, t, gap_days):
+        # Debt and time under water are accounted in calendar days (gap_days = days until the next data row),
+        # the same unit used by CAGR and the baseline scenario
         owed_money = self.initial_capital - wallet.cash
         if owed_money > 0.0:
-            wallet.track_debt_time(1)  # +1 day with debt
+            wallet.track_debt_time(gap_days)  # +gap_days with debt
             if self.debt_yield > 0.0:
                 # In the mortgage agreement they use 360 to compute interest costs
                 daily_debt_cost = owed_money * self.debt_yield / 360
-                wallet.track_debt_cost(daily_debt_cost)
+                wallet.track_debt_cost(daily_debt_cost * gap_days)
 
-        if wallet.get_total_value() < self.initial_capital:
-            wallet.track_time_under_water(1)  # +1 day under water
+        # Value assets at current price (t), not at the last price of the period
+        if wallet.get_total_value(t) < self.initial_capital:
+            wallet.track_time_under_water(gap_days)  # +gap_days under water
 
     def backtest(self, interactive=False):
         # Clean log file from previous backtests
@@ -247,7 +250,8 @@ class ThresholdsStrategy(Strategy):
                                           self.yield_targets[asset], self.yield_values[asset], self.log_path, self.allow_fractional))
 
         # Compute prices, ath, drawdowns and max drawdowns along the whole dataset
-        for t in range(len(prices)):
+        n = len(prices)
+        for t in range(n):
             current_dd, current_dmax, current_day = dd[t], dmax[t], days[t]
 
             if interactive:
@@ -264,7 +268,8 @@ class ThresholdsStrategy(Strategy):
             # Sell or rotate
             self.sell_or_rotate(wallet, t, current_dd, current_day, interactive)
 
-            # Add debt financial costs (daily interest rate)
-            self.compute_debt_costs(wallet)
+            # Add debt financial costs (daily interest rate) for the calendar days until the next data row (weekends included)
+            gap_days = int(days[t + 1] - days[t]) if t + 1 < n else 0
+            self.compute_debt_costs(wallet, t, gap_days)
 
         return wallet.to_dict()

@@ -34,11 +34,12 @@ class Wallet:
     def get_assets_invested(self):
         return sum(a.get_invested_eur() for a in self.assets.values())
 
-    def get_assets_value(self):
-        return sum(a.get_invested_value() for a in self.assets.values())
+    # If t is None, assets are valued at the last available price
+    def get_assets_value(self, t=None):
+        return sum(a.get_invested_value(t) for a in self.assets.values())
 
-    def get_total_value(self):
-        return self.cash + self.get_assets_value()
+    def get_total_value(self, t=None):
+        return self.cash + self.get_assets_value(t)
 
     # ---------- Cash management ----------
 
