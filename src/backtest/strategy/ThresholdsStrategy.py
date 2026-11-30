@@ -159,8 +159,7 @@ class ThresholdsStrategy(Strategy):
                         wallet.track_buy(f"x1_save", current_day)
                         wallet.pay_fees(fees)
                     else:
-                        wallet.receive(amount)  # If the buy does not succeed put also in cash
-                        wallet.track_sell(lev_factor, current_day)
+                        wallet.receive(earnings)  # If the buy does not succeed put also in cash
 
     def buy_or_rotate(self, wallet, t, current_dd, current_day, interactive=False):
         target_investment_by_asset = self.get_amounts_to_buy(current_dd)
