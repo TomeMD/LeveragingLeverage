@@ -12,7 +12,8 @@ class ThresholdsStrategy(Strategy):
 
     def __init__(self, initial_capital, entry_thresholds, input_dfs, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional=True):
         super().__init__("Thresholds", initial_capital, input_dfs)
-        self.entry_thresholds = entry_thresholds
+        # Sort thresholds from the smallest to the biggest drawdown
+        self.entry_thresholds = dict(sorted(entry_thresholds.items(), reverse=True))
         self.rotate = rotate
         self.assets = sorted({asset for _, asset in entry_thresholds.values()})
         self.yield_targets = yield_targets
@@ -26,11 +27,9 @@ class ThresholdsStrategy(Strategy):
         self.min_dd_seen = 0.0
         self.allow_fractional = allow_fractional
 
+        # Maximum percentage of initial capital that can be invested in each asset
         for buy_pct, buy_type in self.entry_thresholds.values():
-            if buy_type not in self.max_pcts:
-                self.max_pcts[buy_type] = buy_pct
-            if buy_pct > self.max_pcts[buy_type]:
-                self.max_pcts[buy_type] = buy_pct
+            self.max_pcts[buy_type] = max(self.max_pcts.get(buy_type, 0.0), buy_pct)
 
         # Initialise logs directory
         LOGS_DIR.mkdir(exist_ok=True)
@@ -106,6 +105,7 @@ class ThresholdsStrategy(Strategy):
                 max_eur = self.max_pcts[buy_type] * self.initial_capital
                 buy_amounts[buy_type] = min(max(buy_amounts.get(buy_type, 0), buy_pct * self.initial_capital), max_eur)
             else:
+                # Thresholds are sorted in descending order, so deeper thresholds are not reached either
                 break
 
         return buy_amounts
