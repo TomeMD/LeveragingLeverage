@@ -1,7 +1,7 @@
 import streamlit as st
 from datetime import date
 from src.sidebar.utils import load_csv, download_dataset
-from src.utils.utils import _add_available_plot, _leverage_dataset, _reset_session, _clear_data, _clear_data_and_logs, _set_dataset
+from src.utils.utils import _add_available_plot, _leverage_dataset, _reset_session, _clear_data_and_logs, _set_dataset
 
 
 def run():
@@ -9,7 +9,7 @@ def run():
     data_source = st.sidebar.radio("Source", ("CSV file", "Yahoo Finance"))
 
     if data_source == "CSV file":
-        uploaded_file = st.sidebar.file_uploader("Upload a CSV file", type=["csv"], on_change=_clear_data)
+        uploaded_file = st.sidebar.file_uploader("Upload a CSV file", type=["csv"])
         if uploaded_file is not None:
             # Load dataset and save in session state, only when a new file is uploaded
             if uploaded_file.file_id != st.session_state.get('csv_file_id'):
@@ -28,7 +28,6 @@ def run():
         interval = st.sidebar.selectbox("Interval", options=["daily", "monthly"])
         start_year = st.sidebar.number_input("Start year", min_value=1900, max_value=date.today().year, value=1927, step=1)
         if st.sidebar.button("Download"):
-            _clear_data()
             # Download dataset and save in session state
             try:
                 df = download_dataset(ticker=ticker, interval=interval, start_year=int(start_year), save=True)
