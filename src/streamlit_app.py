@@ -34,7 +34,7 @@ div[role="radio"]:hover {
 /* Selected option */
 div[role="radio"][aria-checked="true"] {
     background-color: white;
-    border: 1px solid e0e0e0;
+    border: 1px solid #e0e0e0;
     border-bottom: 2px solid white;
 }
 </style>

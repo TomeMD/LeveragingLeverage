@@ -4,15 +4,15 @@ import os
 
 from src.paths import DATA_DIR, LOGS_DIR
 
-def _add_available_plot(title):
-    if 'available_plots' not in st.session_state:
-        st.session_state['available_plots'] = set()
-    st.session_state['available_plots'].add(title)
-
-
 # Session state keys computed from the loaded dataset (they must be removed when the dataset changes)
 DERIVED_KEYS = ['leveraged_df', 'leveraged_created', 'available_plots', 'backtest_data', 'data_params',
                 'backtest_run', 'evaluation_results']
+
+
+def _add_available_plot(title):
+    plots = st.session_state.setdefault('available_plots', [])
+    if title not in plots:
+        plots.append(title)
 
 
 def _set_dataset(df):
@@ -86,4 +86,4 @@ def _leverage_dataset(_df, L=5, knockout_zero=True, ter_annual=0.0075, trading_d
     # Accumulate all the performances starting on initial price (compound effect)
     nav = initial_nav * factor.cumprod()
 
-    return pd.DataFrame({"Date": _df["Date"], "Days": _df["Days"], "Og Adj Close": _df['Close'], "Adj Close": nav})
+    return pd.DataFrame({"Date": _df["Date"], "Days": _df["Days"], "Og Adj Close": _df['Adj Close'], "Adj Close": nav})

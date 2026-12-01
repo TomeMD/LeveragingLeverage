@@ -25,9 +25,15 @@ def plot_combined_original_and_leveraged(orig: pd.DataFrame, leveraged: pd.DataF
     merged = pd.merge(o, l, on=date_col, how="inner").sort_values(date_col)
     merged = merged.reset_index(drop=True)
 
+    # Normalize both series to 100 at the first date
+    for col in ["Original", "Leveraged"]:
+        base = merged[col].iloc[0] if len(merged) > 0 else 0.0
+        if base != 0.0:
+            merged[col] = merged[col] / base * 100
+
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=merged[date_col], y=merged["Original"], mode='lines', name='Original'))
     fig.add_trace(go.Scatter(x=merged[date_col], y=merged["Leveraged"], mode='lines', name='Leveraged'))
-    fig.update_layout(title=title or "Original vs Leveraged", xaxis_title=date_col, yaxis_title="Value", height=500, template="plotly_white")
+    fig.update_layout(title=title or "Original vs Leveraged", xaxis_title=date_col, yaxis_title="Normalized Value (%)", height=500, template="plotly_white")
     #fig.update_xaxes(rangeslider_visible=True)
     return fig
