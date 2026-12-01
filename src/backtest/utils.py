@@ -73,9 +73,10 @@ def plot_wallet_chart(assets):
     bar_fig.update_layout(
         barmode="group",
         height=260,
-        margin=dict(l=10, r=10, t=30, b=10),
+        margin=dict(l=10, r=10, t=30, b=50),
         title="Invested vs Current value",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        # Legend below the bars (at the top right it overlapped the chart toolbar)
+        legend=dict(orientation="h", yanchor="top", y=-0.15, xanchor="center", x=0.5),
     )
 
     return bar_fig

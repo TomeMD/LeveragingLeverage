@@ -29,7 +29,7 @@ def thresholds_df_to_dict(df):
 
 
 def create_entry_thresholds_input():
-    st.markdown("### Entry thresholds")
+    st.markdown("#### Entry thresholds")
 
     thresholds_key = st.selectbox(
         "Select predefined template",
@@ -67,33 +67,30 @@ def create_yields_input(entry_thresholds):
     assets = sorted({asset for _, asset in entry_thresholds.values()})
     yield_targets = {}
     yield_values = {}
+    st.markdown("#### Yield targets")
     for asset in assets:
         with st.container():
-            c1, c2 = st.columns([1, 2])
-
-            with c1:
-                target_type = st.selectbox(
-                    f"{asset} – Yield target type",
-                    options=["auto", "num", "none"],
-                    key=f"yield_type_{asset}",
-                    format_func=lambda k: {
-                        "num": "Numerical value",
-                        "auto": "Automatic yield based on current drawdown",
-                        "none": "No yield target (only accumulate)",
-                    }[k]
-                )
+            target_type = st.selectbox(
+                f"{asset} – Yield target type",
+                options=["auto", "num", "none"],
+                key=f"yield_type_{asset}",
+                format_func=lambda k: {
+                    "num": "Numerical value",
+                    "auto": "Automatic yield based on current drawdown",
+                    "none": "No yield target (only accumulate)",
+                }[k]
+            )
 
             yield_targets[asset] = target_type
 
             if target_type == "num":
-                with c2:
-                    value = st.number_input(
-                        f"{asset} – Yield value",
-                        min_value=0.0,
-                        step=0.01,
-                        value=0.5,
-                        key=f"yield_value_{asset}",
-                    )
+                value = st.number_input(
+                    f"{asset} – Yield value",
+                    min_value=0.0,
+                    step=0.01,
+                    value=0.5,
+                    key=f"yield_value_{asset}",
+                )
                 yield_values[asset] = value
             else:
                 yield_values[asset] = None
@@ -114,7 +111,7 @@ def render_backtest_result(start_day, end_day, strategy_params, input_dfs, resul
     fig = plot_backtest(x1_filtered, input_dfs["x2"], input_dfs["x3"], translated_ops)
     st.plotly_chart(fig, width='stretch')
 
-    st.markdown("### Analysis of results")
+    st.subheader(":material/analytics: Analysis of results")
     assets = []
     invested_value = 0.0
     for asset in result["assets"]:
@@ -129,21 +126,23 @@ def render_backtest_result(start_day, end_day, strategy_params, input_dfs, resul
     # Compute final metrics over the whole backtest period (the days range slider only affects the chart)
     metrics = compute_metrics(result, x1, initial_capital, debt_yield, costs["fee_pct"], costs["min_fee"])
 
-    c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Cash", f"{cash:,.2f} €")
-    c2.metric("Fees", f"{result['fees_paid']:,.2f} €")
-    c3.metric("Assets value", f"{invested_value:,.2f} €")
-    c4.metric("Total value", f"{total_value:,.2f} €", delta=f"Debt cost: {-result['debt_cost']:,.2f} € ({result['debt_time']} days)", delta_color="inverse", delta_arrow="down")
-    c5.metric("Base scenario", f"{metrics['base_scenario']:,.2f} €", delta=f"Debt cost: {-metrics['base_debt_cost']:,.2f} € ({metrics['base_debt_time']} days)", delta_color="inverse", delta_arrow="down")
-
-    fig = plot_wallet_chart(assets)
-    st.plotly_chart(fig, width='stretch')
+    # Final value of the strategy and of the base scenario, with their debt cost in red (3 per row so the amounts fit)
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Total value", f"{total_value:,.2f} €", delta=f"{-result['debt_cost']:,.2f} € debt · {result['debt_time']} d", delta_color="red", delta_arrow="down", border=True)
+    c2.metric("Base scenario", f"{metrics['base_scenario']:,.2f} €", delta=f"{-metrics['base_debt_cost']:,.2f} € debt · {metrics['base_debt_time']} d", delta_color="red", delta_arrow="down", border=True)
+    c3.metric("Fees", f"{result['fees_paid']:,.2f} €", border=True)
 
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("CAGR", f"{metrics['cagr']:,.2%}")
-    c2.metric("Adjusted CAGR", f"{metrics['adjusted_cagr']:,.2%}")
-    c3.metric("Time Under Water", f"{metrics['tuw']:,.2%}")
-    c4.metric("Base CAGR", f"{metrics['base_cagr']:,.2%}")
+    c1.metric("CAGR", f"{metrics['cagr']:,.2%}", border=True)
+    c2.metric("Adjusted CAGR", f"{metrics['adjusted_cagr']:,.2%}", border=True)
+    c3.metric("Time Under Water", f"{metrics['tuw']:,.2%}", border=True)
+    c4.metric("Base CAGR", f"{metrics['base_cagr']:,.2%}", border=True)
+
+    # Wallet composition at the end of the period
+    c1, c2 = st.columns([1, 2])
+    c1.metric("Cash", f"{cash:,.2f} €", border=True)
+    c1.metric("Assets value", f"{invested_value:,.2f} €", border=True)
+    c2.plotly_chart(plot_wallet_chart(assets), width='stretch')
 
 
 def update_data(start_date, end_date, df, ter):
@@ -182,17 +181,25 @@ def run():
     settings = _get_settings()
 
     # Parameters (initial capital and debt yield start from the global settings)
-    initial_capital = st.number_input("Initial capital", 1_000, 1_000_000, settings.initial_capital)
-    start_date = st.date_input("Start date", value=date(2000, 1, 1), min_value=date(1900, 1, 1))
-    end_date = st.date_input("End date", value=date(2010, 12, 31), min_value=date(1900, 1, 1))
-    strategy_key = st.selectbox("Investment strategy", options=list(STRATEGY_BUILDERS.keys()),
-                                format_func=lambda k: {"thresholds": "Threshold-based buys + Yield-based sales"}[k])
-    entry_thresholds = create_entry_thresholds_input()
-    yield_targets, yield_values = create_yields_input(entry_thresholds)
-    rotate = st.toggle("Rotate between leverage factors", value=False)
-    risk_control = st.toggle("Risk control", value=False)
-    allow_fractional = st.toggle("Allow fractional shares", value=True)
-    debt_yield = st.number_input("Debt yield", min_value=0.0000, max_value=1.0000, step=0.0001, value=settings.debt_yield, format="%0.4f")
+    c1, c2, c3, c4 = st.columns(4)
+    initial_capital = c1.number_input("Initial capital", 1_000, 1_000_000, settings.initial_capital)
+    debt_yield = c2.number_input("Debt yield", min_value=0.0000, max_value=1.0000, step=0.0001, value=settings.debt_yield, format="%0.4f")
+    start_date = c3.date_input("Start date", value=date(2000, 1, 1), min_value=date(1900, 1, 1))
+    end_date = c4.date_input("End date", value=date(2010, 12, 31), min_value=date(1900, 1, 1))
+
+    # Strategy: entry thresholds and yield targets side by side, and the switches in one row
+    with st.container(border=True):
+        strategy_key = st.selectbox("Investment strategy", options=list(STRATEGY_BUILDERS.keys()),
+                                    format_func=lambda k: {"thresholds": "Threshold-based buys + Yield-based sales"}[k])
+        thresholds_col, yields_col = st.columns(2, gap="large")
+        with thresholds_col:
+            entry_thresholds = create_entry_thresholds_input()
+        with yields_col:
+            yield_targets, yield_values = create_yields_input(entry_thresholds)
+        c1, c2, c3 = st.columns(3)
+        rotate = c1.toggle("Rotate between leverage factors", value=False)
+        risk_control = c2.toggle("Risk control", value=False)
+        allow_fractional = c3.toggle("Allow fractional shares", value=True)
 
     # Get input data for the selected dates (cached while dates do not change)
     input_dfs = update_data(start_date, end_date, df, settings.ter)
