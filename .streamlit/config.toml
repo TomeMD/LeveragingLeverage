@@ -1,0 +1,8 @@
+# Theme: Streamlit defaults with the orange of the logo as primary color, in light and dark mode
+# (each user sees the mode of their system and can change it in the app menu).
+# #D2440E keeps a 4.5:1 contrast with the white text of primary buttons
+[theme.light]
+primaryColor = "#D2440E"
+
+[theme.dark]
+primaryColor = "#D2440E"
