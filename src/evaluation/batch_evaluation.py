@@ -15,6 +15,8 @@ You only need to adapt ONE function call:
 so it connects with your existing backtest logic.
 """
 
+import os
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 import pandas as pd
 
@@ -122,11 +124,31 @@ def evaluate_threshold_config(strategy_builder, periods_data, config_values) -> 
     return pd.DataFrame([s.__dict__ for s in summaries])
 
 
-def evaluate_all_configurations(strategy_builder, configs, periods, df):
+# Data shared by all the configurations evaluated in a worker process (set once per process by _init_worker)
+_worker_data = {}
+
+# Reduce data serialization as the objects are transferred to processes memory once
+def _init_worker(strategy_builder, periods_data):
+    _worker_data["strategy_builder"] = strategy_builder
+    _worker_data["periods_data"] = periods_data
+
+
+def _evaluate_config_in_worker(config_values):
+    return evaluate_threshold_config(_worker_data["strategy_builder"], _worker_data["periods_data"], config_values)
+
+
+def evaluate_all_configurations(strategy_builder, configs, periods, df, max_workers=None):
     # Input data is computed once for each period
     periods_data = get_periods_data(df, periods)
-    results = {}
-    for name, config in configs.items():
-        results[name] = evaluate_threshold_config(strategy_builder, periods_data, config)
 
-    return results
+    # Sequential evaluation (useful for debugging, breakpoints do not work inside worker processes)
+    workers = max_workers or os.process_cpu_count()
+    if workers == 1:
+        return {name: evaluate_threshold_config(strategy_builder, periods_data, config) for name, config in configs.items()}
+
+    # Configurations are independent, so they are evaluated in parallel processes (one per CPU core by default).
+    # Periods data is sent once to each process (initializer), not with every configuration
+    chunksize = max(1, len(configs) // (4 * workers))
+    with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(strategy_builder, periods_data)) as pool:
+        results = pool.map(_evaluate_config_in_worker, configs.values(), chunksize=chunksize)
+        return dict(zip(configs.keys(), results))

@@ -5,16 +5,8 @@ from src.backtest import backtest
 from src.evaluation import evaluation
 from src.paths import ensure_project_dirs
 
-# Set Streamlit page configuration
-st.set_page_config(page_title="Leverage Strategy", page_icon="📈", layout="wide")
-
-# Ensure data and logs directories exist
-ensure_project_dirs()
-
-st.title("📈 Leveraging Leverage")
-
-# Load style
-st.markdown("""
+# Page style
+STYLE = """
 <style>
 /* Radio container */
 div[role="radiogroup"] {
@@ -46,32 +38,51 @@ div[role="radio"][aria-checked="true"] {
     border-bottom: 2px solid white;
 }
 </style>
-""", unsafe_allow_html=True)
+"""
 
-# Load page selector
-page = st.radio(
-    "Navigation",
-    ["📊 Dashboard", "🧪 Backtest", "🧠 Evaluation", "ℹ️ Dataset Info", "⚙️ Settings"],
-    horizontal=True,
-    key="page",
-    label_visibility="collapsed",
-)
 
-# Load sidebar
-sidebar.run()
+def main():
+    # Set Streamlit page configuration
+    st.set_page_config(page_title="Leverage Strategy", page_icon="📈", layout="wide")
 
-# Load selected page
-if page == "📊 Dashboard":
-    dashboard.run()
+    # Ensure data and logs directories exist
+    ensure_project_dirs()
 
-elif page == "🧪 Backtest":
-    backtest.run()
+    st.title("📈 Leveraging Leverage")
 
-elif page == "🧠 Evaluation":
-    evaluation.run()
+    # Load style
+    st.markdown(STYLE, unsafe_allow_html=True)
 
-elif page == "ℹ️ Dataset Info":
-    st.info("Dataset info is not yet implemented")
+    # Load page selector
+    page = st.radio(
+        "Navigation",
+        ["📊 Dashboard", "🧪 Backtest", "🧠 Evaluation", "ℹ️ Dataset Info", "⚙️ Settings"],
+        horizontal=True,
+        key="page",
+        label_visibility="collapsed",
+    )
 
-elif page == "⚙️ Settings":
-    st.info("Settings is not yet implemented")
+    # Load sidebar
+    sidebar.run()
+
+    # Load selected page
+    if page == "📊 Dashboard":
+        dashboard.run()
+
+    elif page == "🧪 Backtest":
+        backtest.run()
+
+    elif page == "🧠 Evaluation":
+        evaluation.run()
+
+    elif page == "ℹ️ Dataset Info":
+        st.info("Dataset info is not yet implemented")
+
+    elif page == "⚙️ Settings":
+        st.info("Settings is not yet implemented")
+
+
+# Streamlit runs this script as "__main__". The worker processes of the parallel evaluation import it again
+# as "__mp_main__" (multiprocessing does it with the main script), and there the app must not run
+if __name__ == "__main__":
+    main()
