@@ -1,4 +1,4 @@
-# 📈 Leveraging Leverage
+<h1><img src="img/logo.svg" alt="Leveraging Leverage" height="48"></h1>
 
 A compact backtesting framework for medium-term trading strategies, built to evaluate leveraged exposures under severe drawdowns and crisis regimes. The engine explicitly models borrowed capital: borrowing interest is applied daily, so strategies that remain invested longer incur larger financing penalties. This design highlights trade-offs between aggressive leverage and time-at-risk during downturns.
 
