@@ -14,7 +14,8 @@ class ThresholdsStrategy(Strategy):
         # Sort thresholds from the smallest to the biggest drawdown
         self.entry_thresholds = dict(sorted(entry_thresholds.items(), reverse=True))
         self.rotate = rotate
-        self.assets = sorted({asset for _, asset in entry_thresholds.values()})
+        # Assets of this configuration sorted by leverage factor (e.g., x1, x3, x10)
+        self.assets = sorted({asset for _, asset in entry_thresholds.values()}, key=lambda a: float(a[1:]))
         self.yield_targets = yield_targets
         self.yield_values = yield_values
         self.debt_yield = debt_yield
@@ -33,6 +34,10 @@ class ThresholdsStrategy(Strategy):
         if log_enabled:
             LOGS_DIR.mkdir(exist_ok=True)
             self.log_path = LOGS_DIR / "thresholds.log"
+
+    def get_prev_factor(self, lev_factor):
+        # Previous leverage factor among the assets of this configuration (e.g. x3 -> x1 if there is no x2)
+        return self.assets[max(0, self.assets.index(lev_factor) - 1)]
 
     def has_higher_low(self, prices, t, lookback=120):
         if t < lookback + 2:
@@ -104,7 +109,7 @@ class ThresholdsStrategy(Strategy):
             prev_factor = self.get_prev_factor(lev_factor)
 
             # If there is a previous leverage factor and asset rotation is activated
-            if prev_factor in self.assets and prev_factor != lev_factor and self.rotate:
+            if prev_factor != lev_factor and self.rotate:
                 prev_asset = wallet.get_asset(prev_factor)
                 success, fees, amount_bought = prev_asset.rotate_buy(asset.get_ticker(), amount, t, current_dd)
                 if success:
@@ -143,7 +148,7 @@ class ThresholdsStrategy(Strategy):
 
                 # FIRST, TRY TO ROTATE
                 prev_factor = self.get_prev_factor(lev_factor)
-                if prev_factor in self.assets and prev_factor != lev_factor and self.rotate:
+                if prev_factor != lev_factor and self.rotate:
                     prev_asset = wallet.get_asset(prev_factor)
                     extra_cash = 0.0 if not prev_asset else prev_asset.get_extra_cash(t)
                     # Only rotate if the target asset can be bought (e.g., it has not been knocked out)

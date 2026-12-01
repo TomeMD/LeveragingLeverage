@@ -8,15 +8,11 @@ class Strategy:
         self.name = name
         self.initial_capital = initial_capital
         self.input_dfs = input_dfs
-        self.lev_factors = sorted(list(input_dfs.keys()))
 
     def set_initial_capital(self, value):
         if value < 0:
             raise ValueError(f"Trying to set an initial capital lower than 0 ({value}) for strategy {self.name}")
         self.initial_capital = value
-
-    def get_prev_factor(self, lev_factor):
-        return self.lev_factors[max(0, self.lev_factors.index(lev_factor) - 1)]
 
     @staticmethod
     def compute_drawdowns(df):
