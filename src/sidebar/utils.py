@@ -3,8 +3,6 @@ import yfinance as yf
 from datetime import date
 from src.paths import DATA_DIR
 
-DEFAULT_DATE_COL = "date"
-
 
 def load_csv(path):
     df = pd.read_csv(path, index_col=0)

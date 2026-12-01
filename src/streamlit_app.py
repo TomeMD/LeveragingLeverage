@@ -1,5 +1,4 @@
 import streamlit as st
-import os
 from src.sidebar import sidebar
 from src.dashboard import dashboard
 from src.backtest import backtest

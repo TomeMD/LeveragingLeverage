@@ -48,7 +48,6 @@ def run():
             try:
                 lev_df = _leverage_dataset(df, L=lev_L, knockout_zero=knockout)
                 st.session_state.setdefault('leveraged_df', {})[f"x{lev_L}"] = lev_df
-                print(st.session_state.keys())
                 st.session_state['leveraged_created'] = True
                 _add_available_plot(f"Original vs Leveraged x{lev_L}")
                 st.success("Leveraged dataset successfully created")

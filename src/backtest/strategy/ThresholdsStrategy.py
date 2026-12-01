@@ -1,5 +1,4 @@
 import os
-import streamlit as st
 import numpy as np
 
 from src.paths import LOGS_DIR
@@ -20,9 +19,7 @@ class ThresholdsStrategy(Strategy):
         self.yield_values = yield_values
         self.debt_yield = debt_yield
         self.max_pcts = {}
-        self.market_state = "NORMAL"
         self.risk_control = risk_control
-        self.change_counter = 0
         self.pause_x3 = False
         self.min_dd_seen = 0.0
         self.allow_fractional = allow_fractional
@@ -57,27 +54,7 @@ class ThresholdsStrategy(Strategy):
         # Check if the last minimum t is higher than the previous one t-1, indicating the trend may have changed
         return local_mins[-1] > local_mins[-2]
 
-    def update_market_state(self, dd, prices, t):
-        # Crisis is about to start
-        if self.market_state == "NORMAL" and dd <= -0.10:
-            self.market_state = "CRISIS"
-            self.min_dd_seen = dd
-
-        # Inside crisis
-        elif self.market_state in ("CRISIS", "RECOVERY"):
-            self.min_dd_seen = min(self.min_dd_seen, dd)
-
-        # Recovering from crisis
-        if self.market_state == "CRISIS" and self.has_higher_low(prices, t):
-            self.market_state = "RECOVERY"
-
-        # Come back to normal state
-        if self.market_state == "RECOVERY" and dd > -0.15:
-            self.market_state = "NORMAL"
-            self.min_dd_seen = 0.0
-
     def update_x3_pause_state(self, dd, prices, t):
-        #self.update_market_state(dd, prices, t)
         self.min_dd_seen = min(self.min_dd_seen, dd)
         price = prices[t]
         ma200 = prices[max(0, t-200):t+1].mean()
@@ -87,11 +64,9 @@ class ThresholdsStrategy(Strategy):
         resume_condition = (price > ma200 and (dd - self.min_dd_seen) >= 0.10 and self.has_higher_low(prices, t))
 
         if not self.pause_x3 and pause_condition:
-            self.change_counter += 1
             self.pause_x3 = True
 
         if self.pause_x3 and resume_condition:
-            self.change_counter += 1
             self.min_dd_seen = 0.0  # Reset min_dd_seen as a recovery is considered
             self.pause_x3 = False
 
@@ -113,13 +88,9 @@ class ThresholdsStrategy(Strategy):
     def get_buys_to_sell(self, asset, t):
         return asset.check_buys_yields(t)
 
-    def execute_sells(self, wallet, asset, lev_factor, buys_ready, t, current_dd, current_day, interactive):
+    def execute_sells(self, wallet, asset, lev_factor, buys_ready, t, current_dd, current_day):
         sells_counter = 0
         for i, buy in buys_ready.items():
-            if interactive:
-                print(f"SELL IN PROCESS @amount {buy['amount']}")
-                _ = input("Enter to see result: ")
-
             # Update index taking into account previous sells
             updated_idx = i - sells_counter
 
@@ -163,16 +134,13 @@ class ThresholdsStrategy(Strategy):
                     else:
                         wallet.receive(earnings)  # If the buy does not succeed put also in cash
 
-    def buy_or_rotate(self, wallet, t, current_dd, current_day, interactive=False):
+    def buy_or_rotate(self, wallet, t, current_dd, current_day):
         target_investment_by_asset = self.get_amounts_to_buy(current_dd)
         for lev_factor, target_amount in target_investment_by_asset.items():
             asset = wallet.get_asset(lev_factor)
             invested_amount = asset.get_invested_eur()
             if target_amount > invested_amount:
                 amount_to_invest = target_amount - invested_amount
-                if interactive:
-                    print(f"BUY IN PROCESS @amount {amount_to_invest}")
-                    _ = input("Enter to see result: ")
 
                 # FIRST, TRY TO ROTATE
                 prev_factor = self.get_prev_factor(lev_factor)
@@ -203,7 +171,7 @@ class ThresholdsStrategy(Strategy):
                         wallet.pay_fees(fees)
                         wallet.track_buy(lev_factor, current_day)
 
-    def sell_or_rotate(self, wallet, t, current_dd, current_day, interactive=False):
+    def sell_or_rotate(self, wallet, t, current_dd, current_day):
         for lev_factor in self.assets:
             # Get asset from wallet
             asset = wallet.get_asset(lev_factor)
@@ -212,7 +180,7 @@ class ThresholdsStrategy(Strategy):
             buys_ready = self.get_buys_to_sell(asset, t)
 
             # Execute sells
-            self.execute_sells(wallet, asset, lev_factor, buys_ready, t, current_dd, current_day, interactive)
+            self.execute_sells(wallet, asset, lev_factor, buys_ready, t, current_dd, current_day)
 
     def compute_debt_costs(self, wallet, t, gap_days):
         # Debt and time under water are accounted in calendar days (gap_days = days until the next data row),
@@ -229,17 +197,17 @@ class ThresholdsStrategy(Strategy):
         if wallet.get_total_value(t) < self.initial_capital:
             wallet.track_time_under_water(gap_days)  # +gap_days under water
 
-    def backtest(self, interactive=False):
+    def backtest(self):
         # Clean log file from previous backtests
         if os.path.exists(self.log_path):
             os.remove(self.log_path)
 
         # Convert time series DataFrames into numpy arrays (more efficient)
         days = self.input_dfs["x1"]['Days'].to_numpy(dtype=np.int64)
-        prices, ath, dd, dmax = self.compute_drawdowns(self.input_dfs["x1"])
-        prices_dict, ath_dict, dd_dict, dmax_dict = {}, {}, {}, {}
-        for asset in self.assets:
-            prices_dict[asset], ath_dict[asset], dd_dict[asset], dmax_dict[asset] = self.compute_drawdowns(self.input_dfs[asset])
+        # Returns prices, ath, dd, dmax
+        prices, _, dd, _ = self.compute_drawdowns(self.input_dfs["x1"])
+        # Leveraged assets only need their prices (drawdowns are always computed over x1)
+        prices_dict = {asset: self.input_dfs[asset]['Adj Close'].to_numpy(dtype=np.float64) for asset in self.assets}
 
         # Initialise wallet
         wallet = Wallet(self.initial_capital)
@@ -249,24 +217,20 @@ class ThresholdsStrategy(Strategy):
             wallet.add_asset(asset, Asset(f"S&P500 {asset}", prices_dict[asset], self.initial_capital * self.max_pcts[asset],
                                           self.yield_targets[asset], self.yield_values[asset], self.log_path, self.allow_fractional))
 
-        # Compute prices, ath, drawdowns and max drawdowns along the whole dataset
+        # Simulate the strategy day by day along the whole dataset
         n = len(prices)
         for t in range(n):
-            current_dd, current_dmax, current_day = dd[t], dmax[t], days[t]
-
-            if interactive:
-                st.info(f"@iteration {t}: @price: {prices[t]} @dd: {current_dd} @dmax: {current_dmax}")
-                st.info(f"@iteration {t}: @cash: {wallet.cash}")
+            current_dd, current_day = dd[t], days[t]
 
             # Update x3 pause logic (only needs x1 prices)
             if self.risk_control:
                 self.update_x3_pause_state(current_dd, prices, t)
 
             # Buy or rotate
-            self.buy_or_rotate(wallet, t, current_dd, current_day, interactive)
+            self.buy_or_rotate(wallet, t, current_dd, current_day)
 
             # Sell or rotate
-            self.sell_or_rotate(wallet, t, current_dd, current_day, interactive)
+            self.sell_or_rotate(wallet, t, current_dd, current_day)
 
             # Add debt financial costs (daily interest rate) for the calendar days until the next data row (weekends included)
             gap_days = int(days[t + 1] - days[t]) if t + 1 < n else 0
