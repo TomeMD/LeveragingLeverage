@@ -141,8 +141,11 @@ def evaluate_all_configurations(strategy_builder, configs, periods, df, settings
     # Input data is computed once for each period
     periods_data = get_periods_data(df, periods, settings.ter)
 
+    # One process per CPU by default
+    cpu_count = getattr(os, "process_cpu_count", os.cpu_count)
+    workers = max_workers or cpu_count() or 1
+
     # Sequential evaluation (useful for debugging, breakpoints do not work inside worker processes)
-    workers = max_workers or os.process_cpu_count()
     if workers == 1:
         return {name: evaluate_threshold_config(strategy_builder, periods_data, config, settings) for name, config in configs.items()}
 
