@@ -1,7 +1,7 @@
 import streamlit as st
 from datetime import date
 from src.sidebar.utils import load_csv, download_dataset
-from src.utils.utils import _add_available_plot, _leverage_dataset, _reset_session, _clear_data, _clear_data_and_logs
+from src.utils.utils import _add_available_plot, _leverage_dataset, _reset_session, _clear_data, _clear_data_and_logs, _set_dataset
 
 
 def run():
@@ -11,14 +11,16 @@ def run():
     if data_source == "CSV file":
         uploaded_file = st.sidebar.file_uploader("Upload a CSV file", type=["csv"], on_change=_clear_data)
         if uploaded_file is not None:
-            # Load dataset and save in session state
-            try:
-                df = load_csv(uploaded_file)
-                st.session_state['df'] = df
-                st.session_state['df_loaded'] = True
+            # Load dataset and save in session state, only when a new file is uploaded
+            if uploaded_file.file_id != st.session_state.get('csv_file_id'):
+                try:
+                    df = load_csv(uploaded_file)
+                    _set_dataset(df)
+                    st.session_state['csv_file_id'] = uploaded_file.file_id
+                except Exception as e:
+                    st.sidebar.error(f"Error reading CSV file: {e}")
+            else:
                 st.sidebar.success("CSV loaded")
-            except Exception as e:
-                st.sidebar.error(f"Error reading CSV file: {e}")
     else:
         st.sidebar.markdown("Download data from Yahoo Finance")
         ticker = st.sidebar.selectbox("Ticker", options=["sp500", "nasdaq"])
@@ -29,8 +31,7 @@ def run():
             # Download dataset and save in session state
             try:
                 df = download_dataset(ticker=ticker, interval=interval, start_year=int(start_year), save=True)
-                st.session_state['df'] = df
-                st.session_state['df_loaded'] = True
+                _set_dataset(df)
                 st.sidebar.success("Dataset downloaded")
             except Exception as e:
                 st.sidebar.error(f"Error downloading {ticker} from Yahoo Finance: {e}")

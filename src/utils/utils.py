@@ -10,14 +10,22 @@ def _add_available_plot(title):
     st.session_state['available_plots'].add(title)
 
 
-def _set_df_loaded():
+# Session state keys computed from the loaded dataset (they must be removed when the dataset changes)
+DERIVED_KEYS = ['leveraged_df', 'leveraged_created', 'available_plots', 'backtest_data', 'data_params',
+                'backtest_run', 'evaluation_results']
+
+
+def _set_dataset(df):
+    # Remove everything computed with the previous dataset
+    for k in DERIVED_KEYS:
+        st.session_state.pop(k, None)
+    st.session_state['df'] = df
     st.session_state['df_loaded'] = True
 
 
 def _reset_session():
-    for k in ['df', 'leveraged_df', 'df_loaded', 'leveraged_created', 'available_plots']:
-        if k in st.session_state:
-            del st.session_state[k]
+    for k in ['df', 'df_loaded', 'csv_file_id'] + DERIVED_KEYS:
+        st.session_state.pop(k, None)
 
 
 def _clear_dir(d):

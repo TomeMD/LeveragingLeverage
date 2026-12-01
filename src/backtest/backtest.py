@@ -144,8 +144,8 @@ def render_backtest_result(start_day, end_day, strategy_params, input_dfs, resul
 
 
 def update_data(start_date, end_date, df):
+    # Cached input data is removed from session state when a new dataset is loaded (see _set_dataset)
     _data = {}
-    _updated = False
     start_dt, end_dt = pd.to_datetime(start_date), pd.to_datetime(end_date)
     if end_dt < start_dt:
         st.error("End date must be later than the start date")
@@ -155,13 +155,12 @@ def update_data(start_date, end_date, df):
         _data["x1"] = df[(df['Date'] >= start_dt) & (df['Date'] <= end_dt)].copy()
         _data["x2"] = _leverage_dataset(_data["x1"], L=2, knockout_zero=True)
         _data["x3"] = _leverage_dataset(_data["x1"], L=3, knockout_zero=True)
-        _updated = True
         st.session_state.backtest_data = _data
         st.session_state.data_params = (start_date, end_date)
     else:
         _data = st.session_state.backtest_data
 
-    return _updated, _data
+    return _data
 
 
 def run():
@@ -176,13 +175,8 @@ def run():
     initial_capital = st.number_input("Initial capital", 1_000, 1_000_000, 10_000)
     start_date = st.date_input("Start date", value=date(2000, 1, 1), min_value=date(1900, 1, 1))
     end_date = st.date_input("End date", value=date(2010, 12, 31), min_value=date(1900, 1, 1))
-    strategy_key = st.selectbox(
-        "Investment strategy",
-        options=list(STRATEGY_BUILDERS.keys()),
-        format_func=lambda k: {
-            "thresholds": "Threshold-based buys + Yield-based sales",
-        }[k],
-    )
+    strategy_key = st.selectbox("Investment strategy", options=list(STRATEGY_BUILDERS.keys()),
+                                format_func=lambda k: {"thresholds": "Threshold-based buys + Yield-based sales"}[k])
     entry_thresholds = create_entry_thresholds_input()
     yield_targets, yield_values = create_yields_input(entry_thresholds)
     rotate = st.toggle("Rotate between leverage factors", value=False)
@@ -190,27 +184,28 @@ def run():
     allow_fractional = st.toggle("Allow fractional shares", value=True)
     debt_yield = st.number_input("Debt yield", min_value=0.0000, max_value=1.0000, step=0.0001, value=0.0325, format="%0.4f")
 
-    # Check if data has been updated
-    updated_data, input_dfs = update_data(start_date, end_date, df)
+    # Get input data for the selected dates (cached while dates do not change)
+    input_dfs = update_data(start_date, end_date, df)
 
-    # Check if strategy has been updated
     strategy_params = (initial_capital, strategy_key, entry_thresholds, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional)
-    updated_strategy = st.session_state.get('strategy_params', ()) != strategy_params
+    dates = (start_date, end_date)
 
-    run = st.button("▶ Run backtest")
-    # Run backtest if button is pressed and parameters have changed
-    if run and (updated_data or updated_strategy):
+    # Run backtest if button is pressed (building the strategy is cheap, so it is always rebuilt)
+    if st.button("▶ Run backtest"):
         with st.spinner("Doing a really hard work to backtest your strategy..."):
-            if updated_strategy:
-                strategy = STRATEGY_BUILDERS[strategy_key](initial_capital, entry_thresholds, input_dfs, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional)
-                st.session_state.backtest_strategy = strategy
-            else:
-                strategy = st.session_state.get("backtest_strategy", None)
-            st.session_state.backtest_result = strategy.backtest()
+            strategy = STRATEGY_BUILDERS[strategy_key](initial_capital, entry_thresholds, input_dfs, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional)
+            # Save the result together with the parameters and data used, so it is always rendered consistently
+            st.session_state.backtest_run = {"params": strategy_params, "dates": dates, "inputs": input_dfs, "result": strategy.backtest()}
 
-    # Show results
-    if st.session_state.get("backtest_result", None) is not None:
-        start_day, end_day = _show_day_range_slider(input_dfs["x1"])
-        render_backtest_result(start_day, end_day, strategy_params, input_dfs, st.session_state.backtest_result)
-    else:
+    # Show results of the last run
+    last_run = st.session_state.get("backtest_run")
+    if last_run is None:
         st.info("Run backtest to see results")
+        return
+
+    # If strategy parameters or dates have changed since the last run display a warning
+    if last_run["params"] != strategy_params or last_run["dates"] != dates:
+        st.warning("Parameters have changed since the last run. Press ▶ Run backtest to update the results.")
+
+    start_day, end_day = _show_day_range_slider(last_run["inputs"]["x1"])
+    render_backtest_result(start_day, end_day, last_run["params"], last_run["inputs"], last_run["result"])
