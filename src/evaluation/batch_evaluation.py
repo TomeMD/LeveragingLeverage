@@ -26,6 +26,8 @@ from src.backtest.metrics import compute_metrics
 # ============================================================
 INITIAL_CAPITAL = 10000
 DEBT_YIELD = 0.0325
+# Assets built for every period, the same ones the Backtest page builds (rotation goes to the previous factor of this list)
+ASSETS = ["x1", "x2", "x3"]
 
 
 @dataclass
@@ -73,7 +75,18 @@ def get_input_data(config_assets, df, start_dt, end_dt):
     return input_data
 
 
-def evaluate_threshold_config(strategy_builder, df, periods, config_values) -> pd.DataFrame:
+def get_periods_data(df, periods):
+    # Filter the dataset and build the leveraged assets only once per period (shared by all configurations)
+    periods_data = {}
+    for period_name, (start, end) in periods.items():
+        input_data = get_input_data(ASSETS, df, pd.to_datetime(start), pd.to_datetime(end))
+        # Skip periods without data (a backtest needs at least two rows)
+        if len(input_data["x1"]) >= 2:
+            periods_data[period_name] = input_data
+    return periods_data
+
+
+def evaluate_threshold_config(strategy_builder, periods_data, config_values) -> pd.DataFrame:
     # Dynamic values
     entry_thresholds = config_values["thresholds"]
     rotate = config_values["rotate"]
@@ -82,15 +95,7 @@ def evaluate_threshold_config(strategy_builder, df, periods, config_values) -> p
     yield_values = config_values["yield_values"]
 
     summaries = []
-    for period_name, (start, end) in periods.items():
-        # Get input data for this period
-        start_dt, end_dt = pd.to_datetime(start), pd.to_datetime(end)
-        assets = sorted({asset for _, asset in entry_thresholds.values()})
-        input_data = get_input_data(assets, df, start_dt, end_dt)
-        # Skip periods without data in this dataset (a backtest needs at least two rows)
-        if len(input_data["x1"]) < 2:
-            continue
-
+    for period_name, input_data in periods_data.items():
         # Initialise strategy
         strategy = strategy_builder(INITIAL_CAPITAL, entry_thresholds, input_data, rotate, risk_control, yield_targets, yield_values, DEBT_YIELD)
 
@@ -118,8 +123,10 @@ def evaluate_threshold_config(strategy_builder, df, periods, config_values) -> p
 
 
 def evaluate_all_configurations(strategy_builder, configs, periods, df):
+    # Input data is computed once for each period
+    periods_data = get_periods_data(df, periods)
     results = {}
     for name, config in configs.items():
-        results[name] = evaluate_threshold_config(strategy_builder, df, periods, config)
+        results[name] = evaluate_threshold_config(strategy_builder, periods_data, config)
 
     return results
