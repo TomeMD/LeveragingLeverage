@@ -14,81 +14,35 @@ from src.evaluation import evaluation
 from src.settings import settings
 from src.paths import ensure_project_dirs
 
-# Page style
-STYLE = """
-<style>
-/* Radio container */
-div[role="radiogroup"] {
-    display: flex;
-    gap: 0.5rem;
-    border-bottom: 1px solid #e0e0e0;
-    padding-bottom: 0.5rem;
-    margin-bottom: 0.5rem;
-}
 
-/* Options config */
-div[role="radio"] {
-    padding: 0.4rem 0.2rem;
-    border-radius: 6px 6px 0 0;
-    background-color: #f5f5f5;
-    border: 1px solid transparent;
-    font-weight: 500;
-}
-
-/* Hover */
-div[role="radio"]:hover {
-    background-color: #eaeaea;
-}
-
-/* Selected option */
-div[role="radio"][aria-checked="true"] {
-    background-color: white;
-    border: 1px solid #e0e0e0;
-    border-bottom: 2px solid white;
-}
-</style>
-"""
+def dataset_info():
+    # Placeholder page until Dataset Info is implemented
+    st.info("Dataset info is not yet implemented")
 
 
 def main():
     # Set Streamlit page configuration
-    st.set_page_config(page_title="Leverage Strategy", page_icon="📈", layout="wide")
+    st.set_page_config(page_title="Leverage Strategy", page_icon=":material/trending_up:", layout="wide")
 
     # Ensure data and logs directories exist
     ensure_project_dirs()
 
-    st.title("📈 Leveraging Leverage")
+    # Pages in the top navigation bar (each page is a run() function, so it needs its own url_path)
+    page = st.navigation([
+        st.Page(dashboard.run, title="Dashboard", icon=":material/dashboard:", url_path="dashboard", default=True),
+        st.Page(backtest.run, title="Backtest", icon=":material/science:", url_path="backtest"),
+        st.Page(evaluation.run, title="Evaluation", icon=":material/leaderboard:", url_path="evaluation"),
+        st.Page(dataset_info, title="Dataset Info", icon=":material/info:", url_path="dataset-info"),
+        st.Page(settings.run, title="Settings", icon=":material/settings:", url_path="settings"),
+    ], position="top")
 
-    # Load style
-    st.markdown(STYLE, unsafe_allow_html=True)
-
-    # Load page selector
-    page = st.radio(
-        "Navigation",
-        ["📊 Dashboard", "🧪 Backtest", "🧠 Evaluation", "ℹ️ Dataset Info", "⚙️ Settings"],
-        horizontal=True,
-        key="page",
-        label_visibility="collapsed",
-    )
+    st.title(":material/trending_up: Leveraging Leverage")
 
     # Load sidebar
     sidebar.run()
 
     # Load selected page
-    if page == "📊 Dashboard":
-        dashboard.run()
-
-    elif page == "🧪 Backtest":
-        backtest.run()
-
-    elif page == "🧠 Evaluation":
-        evaluation.run()
-
-    elif page == "ℹ️ Dataset Info":
-        st.info("Dataset info is not yet implemented")
-
-    elif page == "⚙️ Settings":
-        settings.run()
+    page.run()
 
 
 # Streamlit runs this script as "__main__". The worker processes of the parallel evaluation import it again

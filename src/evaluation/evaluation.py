@@ -81,7 +81,7 @@ def show_global_kpis(ref_metric, df):
     best_df = df[df["config"] == best_config]
 
     c1, c2, c3, c4, c5, c6, c7 = st.columns(7)
-    c1.metric("🏆 Best config", best_config, help=best_config)
+    c1.metric(":material/emoji_events: Best config", best_config, help=best_config)
 
     c2.metric("Avg CAGR", f"{best_df['cagr'].mean():.2%}", help="Compound Annual Growth Rate (CAGR)")
     c3.metric("Avg Adjusted CAGR", f"{best_df['adjusted_cagr'].mean():.2%}", help="CAGR adjusted by the amount of days invested")
@@ -107,7 +107,7 @@ def show_global_ranking(ref_metric, df):
         .round(3)
     )
 
-    st.subheader("🏆 Global configuration ranking")
+    st.subheader(":material/emoji_events: Global configuration ranking")
     st.dataframe(
         ranking.style
         .background_gradient(subset=["avg_score"], cmap="RdYlGn")
@@ -119,7 +119,7 @@ def show_global_ranking(ref_metric, df):
 def show_best_by_period(ref_metric, df):
     best = df.sort_values(ref_metric, ascending=asc_is_better(ref_metric)).groupby("period").first().reset_index()
 
-    st.subheader("📆 Best configuration per period")
+    st.subheader(":material/calendar_month: Best configuration per period")
     st.dataframe(
         best[[
             "period",
@@ -146,7 +146,7 @@ def show_heatmap(ref_metric, df):
     # Reorder pivot rows by average score
     pivot = pivot.loc[avg_score.index]
 
-    st.subheader(f"🔥 Strategy robustness heatmap ({ref_metric})")
+    st.subheader(f":material/grid_on: Strategy robustness heatmap ({ref_metric})")
     st.dataframe(
         pivot.style.background_gradient(cmap="RdYlGn"),
         width='stretch'
@@ -154,7 +154,7 @@ def show_heatmap(ref_metric, df):
 
 
 def show_config_drilldown(df):
-    st.subheader("🔍 Configuration drill-down")
+    st.subheader(":material/search: Configuration drill-down")
 
     config = st.selectbox(
         "Select configuration",
@@ -202,9 +202,9 @@ def run():
 
     st.caption(f"Initial capital {settings.initial_capital:,} €, debt yield {settings.debt_yield:.2%}, TER {settings.ter:.2%}, "
                f"fees {settings.fee_pct:.2%} (min. {settings.min_fee:,.2f} €), minimum trade {settings.min_trade_value:,.2f} €. "
-               f"You can change them in ⚙️ Settings.")
+               f"You can change them in :material/settings: Settings.")
 
-    evaluate = st.button("▶ Evaluate strategy")
+    evaluate = st.button("Evaluate strategy", icon=":material/play_arrow:")
     if evaluate:
         if st.session_state.get('strategy_key', '') != strategy_key:
             st.session_state.strategy_key = strategy_key
@@ -226,7 +226,7 @@ def run():
     # Show results
     if st.session_state.get('evaluation_results') is not None:
         if st.session_state.get('evaluation_settings') != section_values(settings, *RESULT_SECTIONS):
-            st.warning("Settings have changed since the last evaluation. Press ▶ Evaluate strategy to update the results.")
+            st.warning("Settings have changed since the last evaluation. Press **Evaluate strategy** to update the results.")
 
         # Select reference metric to choose best strategy
         ref_metric = st.selectbox(

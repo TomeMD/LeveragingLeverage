@@ -203,10 +203,10 @@ def run():
     costs = section_values(settings, "costs")
 
     st.caption(f"TER {settings.ter:.2%}, fees {settings.fee_pct:.2%} (min. {settings.min_fee:,.2f} €), "
-               f"minimum trade {settings.min_trade_value:,.2f} €. You can change them in ⚙️ Settings.")
+               f"minimum trade {settings.min_trade_value:,.2f} €. You can change them in :material/settings: Settings.")
 
     # Run backtest if button is pressed (building the strategy is cheap, so it is always rebuilt)
-    if st.button("▶ Run backtest"):
+    if st.button("Run backtest", icon=":material/play_arrow:"):
         with st.spinner("Doing a really hard work to backtest your strategy..."):
             strategy = STRATEGY_BUILDERS[strategy_key](initial_capital, entry_thresholds, input_dfs, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional,
                                                        fee_pct=costs["fee_pct"], min_fee=costs["min_fee"], min_trade_value=costs["min_trade_value"])
@@ -221,7 +221,7 @@ def run():
 
     # If strategy parameters, dates or costs (Settings) have changed since the last run display a warning
     if last_run["params"] != strategy_params or last_run["dates"] != dates or last_run["costs"] != costs:
-        st.warning("Parameters have changed since the last run. Press ▶ Run backtest to update the results.")
+        st.warning("Parameters have changed since the last run. Press **Run backtest** to update the results.")
 
     start_day, end_day = _show_day_range_slider(last_run["inputs"]["x1"])
     render_backtest_result(start_day, end_day, last_run["params"], last_run["inputs"], last_run["result"], last_run["costs"])
