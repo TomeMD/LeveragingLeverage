@@ -3,6 +3,7 @@ from src.sidebar import sidebar
 from src.dashboard import dashboard
 from src.backtest import backtest
 from src.evaluation import evaluation
+from src.settings import settings
 from src.paths import ensure_project_dirs
 
 # Page style
@@ -79,7 +80,7 @@ def main():
         st.info("Dataset info is not yet implemented")
 
     elif page == "⚙️ Settings":
-        st.info("Settings is not yet implemented")
+        settings.run()
 
 
 # Streamlit runs this script as "__main__". The worker processes of the parallel evaluation import it again

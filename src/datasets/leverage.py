@@ -1,7 +1,8 @@
 import pandas as pd
+from src.settings.config import DEFAULTS
 
 
-def leverage_dataset(df, L=5, knockout_zero=True, ter_annual=0.0075, trading_days=252):
+def leverage_dataset(df, L=5, knockout_zero=True, ter_annual=DEFAULTS.ter, trading_days=252):
     # Get prices from original dataset as a Pandas Series
     prices = pd.Series(df["Adj Close"])
     # Create new Series with the price percentage change (daily returns)

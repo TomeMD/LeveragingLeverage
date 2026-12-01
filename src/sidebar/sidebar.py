@@ -1,7 +1,7 @@
 import streamlit as st
 from datetime import date
 from src.sidebar.utils import load_csv, download_dataset
-from src.utils.utils import _add_available_plot, _reset_session, _clear_data_and_logs, _set_dataset
+from src.utils.utils import _add_available_plot, _reset_session, _clear_data_and_logs, _set_dataset, _get_settings
 from src.datasets.leverage import leverage_dataset
 
 
@@ -51,7 +51,7 @@ def run():
         knockout = st.sidebar.checkbox("Zero knockout (Ignore negative returns)", value=True)
         if st.sidebar.button("Create"):
             try:
-                lev_df = leverage_dataset(df, L=lev_L, knockout_zero=knockout)
+                lev_df = leverage_dataset(df, L=lev_L, knockout_zero=knockout, ter_annual=_get_settings().ter)
                 st.session_state.setdefault('leveraged_df', {})[f"x{lev_L}"] = lev_df
                 st.session_state['leveraged_created'] = True
                 _add_available_plot(f"Original vs Leveraged x{lev_L}")

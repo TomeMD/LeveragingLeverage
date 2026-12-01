@@ -2,16 +2,22 @@ import streamlit as st
 import os
 
 from src.paths import DATA_DIR, LOGS_DIR
+from src.settings.config import Settings
 
 # Session state keys computed from the loaded dataset (they must be removed when the dataset changes)
 DERIVED_KEYS = ['leveraged_df', 'leveraged_created', 'available_plots', 'backtest_data', 'data_params',
-                'backtest_run', 'evaluation_results']
+                'backtest_run', 'evaluation_results', 'evaluation_settings']
 
 
 def _add_available_plot(title):
     plots = st.session_state.setdefault('available_plots', [])
     if title not in plots:
         plots.append(title)
+
+
+def _get_settings():
+    # Global settings of the session (edited in the Settings page, the defaults until then)
+    return st.session_state.setdefault('settings', Settings())
 
 
 def _set_dataset(df):

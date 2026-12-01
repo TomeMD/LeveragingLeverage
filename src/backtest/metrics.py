@@ -1,11 +1,12 @@
 from src.backtest.strategy.Asset import Asset
+from src.settings.config import DEFAULTS
 
 
 def _cagr(value, initial_capital, days):
     return (max(value, 0.0) / initial_capital) ** (365 / days) - 1
 
 
-def compute_metrics(result, x1, initial_capital, debt_yield):
+def compute_metrics(result, x1, initial_capital, debt_yield, fee_pct=DEFAULTS.fee_pct, min_fee=DEFAULTS.min_fee):
     """
     Compute the final metrics of a backtest result (Wallet.to_dict()) over the whole backtest period.
     x1 is the base asset DataFrame used to run the backtest.
@@ -25,7 +26,7 @@ def compute_metrics(result, x1, initial_capital, debt_yield):
     # Baseline scenario: buy and hold x1 with the whole capital borrowed during the whole period (paying one buy fee)
     base_scenario = initial_capital * last_price / first_price
     base_debt_cost = initial_capital * elapsed_days * (debt_yield / 360)
-    base_net_value = base_scenario - base_debt_cost - Asset.compute_fees(initial_capital)
+    base_net_value = base_scenario - base_debt_cost - Asset.compute_fees(initial_capital, fee_pct, min_fee)
 
     return {
         "gross_value": gross_value,

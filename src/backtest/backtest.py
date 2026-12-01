@@ -1,13 +1,14 @@
 import streamlit as st
 import pandas as pd
 from datetime import date
-from src.utils.utils import _show_day_range_slider
+from src.utils.utils import _show_day_range_slider, _get_settings
 from src.datasets.dates import filter_by_date_range, get_date_bounds
 from src.datasets.leverage import leverage_dataset
 from src.backtest.utils import plot_backtest, translate_operation_days_to_dates, plot_wallet_chart
 from src.backtest.metrics import compute_metrics
 from src.backtest.strategy.builders import STRATEGY_BUILDERS
 from src.evaluation.configs import ENTRY_THRESHOLDS_SPACE
+from src.settings.config import section_values
 
 def thresholds_df_to_dict(df):
     thresholds = {}
@@ -100,7 +101,7 @@ def create_yields_input(entry_thresholds):
     return yield_targets, yield_values
 
 
-def render_backtest_result(start_day, end_day, strategy_params, input_dfs, result):
+def render_backtest_result(start_day, end_day, strategy_params, input_dfs, result, costs):
     # Unpack strategy parameters
     initial_capital, strategy_key, entry_thresholds, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional = strategy_params
 
@@ -126,7 +127,7 @@ def render_backtest_result(start_day, end_day, strategy_params, input_dfs, resul
     total_value = cash + invested_value
 
     # Compute final metrics over the whole backtest period (the days range slider only affects the chart)
-    metrics = compute_metrics(result, x1, initial_capital, debt_yield)
+    metrics = compute_metrics(result, x1, initial_capital, debt_yield, costs["fee_pct"], costs["min_fee"])
 
     c1, c2, c3, c4, c5 = st.columns(5)
     c1.metric("Cash", f"{cash:,.2f} €")
@@ -145,7 +146,7 @@ def render_backtest_result(start_day, end_day, strategy_params, input_dfs, resul
     c4.metric("Base CAGR", f"{metrics['base_cagr']:,.2%}")
 
 
-def update_data(start_date, end_date, df):
+def update_data(start_date, end_date, df, ter):
     # Cached input data is removed from session state when a new dataset is loaded (see _set_dataset)
     _data = {}
     start_dt, end_dt = pd.to_datetime(start_date), pd.to_datetime(end_date)
@@ -153,12 +154,12 @@ def update_data(start_date, end_date, df):
         st.error("End date must be later than the start date")
         st.stop()
 
-    if st.session_state.get('data_params', ()) != (start_date, end_date):
+    if st.session_state.get('data_params', ()) != (start_date, end_date, ter):
         _data["x1"] = filter_by_date_range(df, start_dt, end_dt)
-        _data["x2"] = leverage_dataset(_data["x1"], L=2, knockout_zero=True)
-        _data["x3"] = leverage_dataset(_data["x1"], L=3, knockout_zero=True)
+        _data["x2"] = leverage_dataset(_data["x1"], L=2, knockout_zero=True, ter_annual=ter)
+        _data["x3"] = leverage_dataset(_data["x1"], L=3, knockout_zero=True, ter_annual=ter)
         st.session_state.backtest_data = _data
-        st.session_state.data_params = (start_date, end_date)
+        st.session_state.data_params = (start_date, end_date, ter)
     else:
         _data = st.session_state.backtest_data
 
@@ -178,9 +179,10 @@ def run():
         st.stop()
 
     df = st.session_state["df"]
+    settings = _get_settings()
 
-    # Parameters
-    initial_capital = st.number_input("Initial capital", 1_000, 1_000_000, 10_000)
+    # Parameters (initial capital and debt yield start from the global settings)
+    initial_capital = st.number_input("Initial capital", 1_000, 1_000_000, settings.initial_capital)
     start_date = st.date_input("Start date", value=date(2000, 1, 1), min_value=date(1900, 1, 1))
     end_date = st.date_input("End date", value=date(2010, 12, 31), min_value=date(1900, 1, 1))
     strategy_key = st.selectbox("Investment strategy", options=list(STRATEGY_BUILDERS.keys()),
@@ -190,20 +192,26 @@ def run():
     rotate = st.toggle("Rotate between leverage factors", value=False)
     risk_control = st.toggle("Risk control", value=False)
     allow_fractional = st.toggle("Allow fractional shares", value=True)
-    debt_yield = st.number_input("Debt yield", min_value=0.0000, max_value=1.0000, step=0.0001, value=0.0325, format="%0.4f")
+    debt_yield = st.number_input("Debt yield", min_value=0.0000, max_value=1.0000, step=0.0001, value=settings.debt_yield, format="%0.4f")
 
     # Get input data for the selected dates (cached while dates do not change)
-    input_dfs = update_data(start_date, end_date, df)
+    input_dfs = update_data(start_date, end_date, df, settings.ter)
 
     strategy_params = (initial_capital, strategy_key, entry_thresholds, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional)
     dates = (start_date, end_date)
+    # TER, fees and minimum trade are only set in the Settings page
+    costs = section_values(settings, "costs")
+
+    st.caption(f"TER {settings.ter:.2%}, fees {settings.fee_pct:.2%} (min. {settings.min_fee:,.2f} €), "
+               f"minimum trade {settings.min_trade_value:,.2f} €. You can change them in ⚙️ Settings.")
 
     # Run backtest if button is pressed (building the strategy is cheap, so it is always rebuilt)
     if st.button("▶ Run backtest"):
         with st.spinner("Doing a really hard work to backtest your strategy..."):
-            strategy = STRATEGY_BUILDERS[strategy_key](initial_capital, entry_thresholds, input_dfs, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional)
+            strategy = STRATEGY_BUILDERS[strategy_key](initial_capital, entry_thresholds, input_dfs, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional,
+                                                       fee_pct=costs["fee_pct"], min_fee=costs["min_fee"], min_trade_value=costs["min_trade_value"])
             # Save the result together with the parameters and data used, so it is always rendered consistently
-            st.session_state.backtest_run = {"params": strategy_params, "dates": dates, "inputs": input_dfs, "result": strategy.backtest()}
+            st.session_state.backtest_run = {"params": strategy_params, "dates": dates, "costs": costs, "inputs": input_dfs, "result": strategy.backtest()}
 
     # Show results of the last run
     last_run = st.session_state.get("backtest_run")
@@ -211,9 +219,9 @@ def run():
         st.info("Run backtest to see results")
         return
 
-    # If strategy parameters or dates have changed since the last run display a warning
-    if last_run["params"] != strategy_params or last_run["dates"] != dates:
+    # If strategy parameters, dates or costs (Settings) have changed since the last run display a warning
+    if last_run["params"] != strategy_params or last_run["dates"] != dates or last_run["costs"] != costs:
         st.warning("Parameters have changed since the last run. Press ▶ Run backtest to update the results.")
 
     start_day, end_day = _show_day_range_slider(last_run["inputs"]["x1"])
-    render_backtest_result(start_day, end_day, last_run["params"], last_run["inputs"], last_run["result"])
+    render_backtest_result(start_day, end_day, last_run["params"], last_run["inputs"], last_run["result"], last_run["costs"])

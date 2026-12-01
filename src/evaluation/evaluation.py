@@ -5,9 +5,11 @@ from src.evaluation.batch_evaluation import evaluate_all_configurations, get_per
 from src.backtest.strategy.builders import STRATEGY_BUILDERS
 from src.evaluation.configs import build_all_configurations, PERIODS
 from src.datasets.dates import get_date_bounds
+from src.settings.config import section_values
+from src.utils.utils import _get_settings
 
-# Periods covered below this fraction by the dataset are evaluated, but a warning is shown
-MIN_COVERAGE = 0.9
+# Settings sections that change the results (the minimum coverage only changes the warnings)
+RESULT_SECTIONS = ("capital", "costs")
 
 SCORE_FORMULA = [
     {"weight": 2.0, "metric": "cagr"},
@@ -171,8 +173,9 @@ def run():
         st.info("Upload a CSV file or download the data from Yahoo Finance")
         st.stop()
 
-    # Get DataFrame from session state
+    # Get DataFrame and global settings from session state
     df = st.session_state["df"]
+    settings = _get_settings()
 
     # Select strategy to evaluate
     strategy_key = st.selectbox(
@@ -193,9 +196,13 @@ def run():
     skipped = [name for name in PERIODS if name not in periods]
     if skipped:
         st.warning(f"Periods without data in the loaded dataset (not evaluated): {', '.join(skipped)}")
-    partial = [f"{name} ({coverage[name]:.0%})" for name in periods if coverage[name] < MIN_COVERAGE]
+    partial = [f"{name} ({coverage[name]:.0%})" for name in periods if coverage[name] < settings.min_coverage]
     if partial:
         st.warning(f"Periods only partially covered by the loaded dataset: {', '.join(partial)}")
+
+    st.caption(f"Initial capital {settings.initial_capital:,} €, debt yield {settings.debt_yield:.2%}, TER {settings.ter:.2%}, "
+               f"fees {settings.fee_pct:.2%} (min. {settings.min_fee:,.2f} €), minimum trade {settings.min_trade_value:,.2f} €. "
+               f"You can change them in ⚙️ Settings.")
 
     evaluate = st.button("▶ Evaluate strategy")
     if evaluate:
@@ -208,14 +215,19 @@ def run():
 
         start = time.time()
         with st.spinner(f"Evaluating {len(configs)} configurations..."):
-            results = evaluate_all_configurations(strategy_builder, configs, periods, df)
+            results = evaluate_all_configurations(strategy_builder, configs, periods, df, settings)
             st.session_state.evaluation_results = results
+            # Save the settings used, to warn if they change
+            st.session_state.evaluation_settings = section_values(settings, *RESULT_SECTIONS)
         end = time.time()
         st.info(f"Successfully evaluated {len(configs)} configurations in {end - start:>.2f} seconds")
 
 
     # Show results
     if st.session_state.get('evaluation_results') is not None:
+        if st.session_state.get('evaluation_settings') != section_values(settings, *RESULT_SECTIONS):
+            st.warning("Settings have changed since the last evaluation. Press ▶ Evaluate strategy to update the results.")
+
         # Select reference metric to choose best strategy
         ref_metric = st.selectbox(
             "Reference metric",

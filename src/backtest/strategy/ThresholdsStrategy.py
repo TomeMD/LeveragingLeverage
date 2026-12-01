@@ -5,11 +5,13 @@ from src.paths import LOGS_DIR
 from src.backtest.strategy.Strategy import Strategy
 from src.backtest.strategy.Asset import Asset
 from src.backtest.strategy.Wallet import Wallet
+from src.settings.config import DEFAULTS
 
 
 class ThresholdsStrategy(Strategy):
 
-    def __init__(self, initial_capital, entry_thresholds, input_dfs, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional=True, log_enabled=True):
+    def __init__(self, initial_capital, entry_thresholds, input_dfs, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional=True, log_enabled=True,
+                 fee_pct=DEFAULTS.fee_pct, min_fee=DEFAULTS.min_fee, min_trade_value=DEFAULTS.min_trade_value):
         super().__init__("Thresholds", initial_capital, input_dfs)
         # Sort thresholds from the smallest to the biggest drawdown
         self.entry_thresholds = dict(sorted(entry_thresholds.items(), reverse=True))
@@ -24,6 +26,8 @@ class ThresholdsStrategy(Strategy):
         self.pause_x3 = False
         self.min_dd_seen = 0.0
         self.allow_fractional = allow_fractional
+        # Trading costs of every asset (fees and minimum trade)
+        self.trading_costs = {"fee_pct": fee_pct, "min_fee": min_fee, "min_trade_value": min_trade_value}
 
         # Maximum percentage of initial capital that can be invested in each asset
         for buy_pct, buy_type in self.entry_thresholds.values():
@@ -220,10 +224,11 @@ class ThresholdsStrategy(Strategy):
         # Initialise wallet
         wallet = Wallet(self.initial_capital)
         # "x1_save" allows fractional because it will be a fund, not an ETF
-        wallet.add_asset("x1_save", Asset("S&P500 x1", prices, -1,  "none", -1, self.log_path))
+        wallet.add_asset("x1_save", Asset("S&P500 x1", prices, -1,  "none", -1, self.log_path, **self.trading_costs))
         for asset in self.assets:
             wallet.add_asset(asset, Asset(f"S&P500 {asset}", prices_dict[asset], self.initial_capital * self.max_pcts[asset],
-                                          self.yield_targets[asset], self.yield_values[asset], self.log_path, self.allow_fractional))
+                                          self.yield_targets[asset], self.yield_values[asset], self.log_path, self.allow_fractional,
+                                          **self.trading_costs))
 
         # Simulate the strategy day by day along the whole dataset
         n = len(prices)

@@ -23,12 +23,8 @@ import pandas as pd
 from src.datasets.dates import filter_by_date_range
 from src.datasets.leverage import leverage_dataset
 from src.backtest.metrics import compute_metrics
+from src.settings.config import DEFAULTS
 
-# ============================================================
-# Static configuration values
-# ============================================================
-INITIAL_CAPITAL = 10000
-DEBT_YIELD = 0.0325
 # Assets built for every period, the same ones the Backtest page builds (rotation goes to the previous factor of this list)
 ASSETS = ["x1", "x2", "x3"]
 
@@ -50,11 +46,11 @@ class BacktestSummary:
     base_cagr: float
 
 
-def retrieve_backtest_results(strategy, input_data):
+def retrieve_backtest_results(strategy, input_data, settings):
     result = strategy.backtest()
 
     # Add final metrics (gross value, normalised TUW, CAGRs and baseline scenario)
-    result.update(compute_metrics(result, input_data["x1"], INITIAL_CAPITAL, DEBT_YIELD))
+    result.update(compute_metrics(result, input_data["x1"], settings.initial_capital, settings.debt_yield, settings.fee_pct, settings.min_fee))
 
     return result
 
@@ -69,27 +65,27 @@ def get_periods_coverage(df, periods):
     return coverage
 
 
-def get_input_data(config_assets, df, start, end):
+def get_input_data(config_assets, df, start, end, ter=DEFAULTS.ter):
     input_data = {"x1": filter_by_date_range(df, start, end)}
     for asset in config_assets:
         if asset == "x1":
             continue
-        input_data[asset] = leverage_dataset(input_data["x1"], L=float(asset[1:]), knockout_zero=True)
+        input_data[asset] = leverage_dataset(input_data["x1"], L=float(asset[1:]), knockout_zero=True, ter_annual=ter)
     return input_data
 
 
-def get_periods_data(df, periods):
+def get_periods_data(df, periods, ter=DEFAULTS.ter):
     # Filter the dataset and build the leveraged assets only once per period (shared by all configurations)
     periods_data = {}
     for period_name, (start, end) in periods.items():
-        input_data = get_input_data(ASSETS, df, start, end)
+        input_data = get_input_data(ASSETS, df, start, end, ter)
         # Skip periods without data (a backtest needs at least two rows)
         if len(input_data["x1"]) >= 2:
             periods_data[period_name] = input_data
     return periods_data
 
 
-def evaluate_threshold_config(strategy_builder, periods_data, config_values) -> pd.DataFrame:
+def evaluate_threshold_config(strategy_builder, periods_data, config_values, settings=DEFAULTS) -> pd.DataFrame:
     # Dynamic values
     entry_thresholds = config_values["thresholds"]
     rotate = config_values["rotate"]
@@ -100,10 +96,12 @@ def evaluate_threshold_config(strategy_builder, periods_data, config_values) -> 
     summaries = []
     for period_name, input_data in periods_data.items():
         # Initialise strategy
-        strategy = strategy_builder(INITIAL_CAPITAL, entry_thresholds, input_data, rotate, risk_control, yield_targets, yield_values, DEBT_YIELD, log_enabled=False)
+        strategy = strategy_builder(settings.initial_capital, entry_thresholds, input_data, rotate, risk_control, yield_targets, yield_values,
+                                    settings.debt_yield, log_enabled=False, fee_pct=settings.fee_pct, min_fee=settings.min_fee,
+                                    min_trade_value=settings.min_trade_value)
 
         # Backtest strategy and retrieve results
-        metrics = retrieve_backtest_results(strategy, input_data)
+        metrics = retrieve_backtest_results(strategy, input_data, settings)
 
         summaries.append(
             BacktestSummary(
@@ -129,27 +127,28 @@ def evaluate_threshold_config(strategy_builder, periods_data, config_values) -> 
 _worker_data = {}
 
 # Reduce data serialization as the objects are transferred to processes memory once
-def _init_worker(strategy_builder, periods_data):
+def _init_worker(strategy_builder, periods_data, settings):
     _worker_data["strategy_builder"] = strategy_builder
     _worker_data["periods_data"] = periods_data
+    _worker_data["settings"] = settings
 
 
 def _evaluate_config_in_worker(config_values):
-    return evaluate_threshold_config(_worker_data["strategy_builder"], _worker_data["periods_data"], config_values)
+    return evaluate_threshold_config(_worker_data["strategy_builder"], _worker_data["periods_data"], config_values, _worker_data["settings"])
 
 
-def evaluate_all_configurations(strategy_builder, configs, periods, df, max_workers=None):
+def evaluate_all_configurations(strategy_builder, configs, periods, df, settings=DEFAULTS, max_workers=None):
     # Input data is computed once for each period
-    periods_data = get_periods_data(df, periods)
+    periods_data = get_periods_data(df, periods, settings.ter)
 
     # Sequential evaluation (useful for debugging, breakpoints do not work inside worker processes)
     workers = max_workers or os.process_cpu_count()
     if workers == 1:
-        return {name: evaluate_threshold_config(strategy_builder, periods_data, config) for name, config in configs.items()}
+        return {name: evaluate_threshold_config(strategy_builder, periods_data, config, settings) for name, config in configs.items()}
 
     # Configurations are independent, so they are evaluated in parallel processes (one per CPU core by default).
     # Periods data is sent once to each process (initializer), not with every configuration
     chunksize = max(1, len(configs) // (4 * workers))
-    with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(strategy_builder, periods_data)) as pool:
+    with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(strategy_builder, periods_data, settings)) as pool:
         results = pool.map(_evaluate_config_in_worker, configs.values(), chunksize=chunksize)
         return dict(zip(configs.keys(), results))

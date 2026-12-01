@@ -1,9 +1,11 @@
 from math import floor
+from src.settings.config import DEFAULTS
 
 
 class Asset:
 
-    def __init__(self, ticker, prices, max_eur, yield_target, yield_value, log_file, allow_fractional=True, min_trade_value=5.0):
+    def __init__(self, ticker, prices, max_eur, yield_target, yield_value, log_file, allow_fractional=True,
+                 min_trade_value=DEFAULTS.min_trade_value, fee_pct=DEFAULTS.fee_pct, min_fee=DEFAULTS.min_fee):
         self.ticker = ticker
         self.prices = prices
         self.max_eur = max_eur
@@ -16,6 +18,8 @@ class Asset:
         self.buys = []
         self.allow_fractional = allow_fractional
         self.min_trade_value = float(min_trade_value)
+        self.fee_pct = fee_pct
+        self.min_fee = min_fee
 
     def __log_and_print(self, msg):
         # Logs are disabled when there is no log file
@@ -147,7 +151,7 @@ class Asset:
             amount_eur = qty * price
 
         # Compute fees (recomputed after rounding)
-        fees = self.compute_fees(amount_eur)
+        fees = self.compute_fees(amount_eur, self.fee_pct, self.min_fee)
 
         # Add buy
         buy_item = self.__add_buy_item(amount_eur, fees, t, dd)
@@ -155,8 +159,8 @@ class Asset:
         return buy_item
 
     @staticmethod
-    def compute_fees(amount):
-        return max(amount * 0.0012, 1.0)
+    def compute_fees(amount, fee_pct=DEFAULTS.fee_pct, min_fee=DEFAULTS.min_fee):
+        return max(amount * fee_pct, min_fee)
 
     def get_ticker(self):
         return self.ticker
@@ -261,7 +265,7 @@ class Asset:
                 self.__log_and_print(f"Rotating {sell_amount}€ from {self.ticker} to {to_ticker}")
 
             # Update fees
-            sell_fees = self.compute_fees(sell_amount)
+            sell_fees = self.compute_fees(sell_amount, self.fee_pct, self.min_fee)
             total_fees += sell_fees
 
             if sell_amount >= buy_value:
@@ -290,7 +294,7 @@ class Asset:
         self.invested_eur -= buy_amount
         self.invested_qty -= buy_qty
         self.invested_value = current_price * self.invested_qty
-        fees = self.compute_fees(final_amount)  # Compute fees
+        fees = self.compute_fees(final_amount, self.fee_pct, self.min_fee)  # Compute fees
 
         self.__log_and_print(f"Selling {buy_amount}€ of {self.ticker} that has reached its yield target")
         self.__print_sell(buy_item, t, current_price, final_amount, fees, final_yield)
