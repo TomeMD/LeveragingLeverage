@@ -18,6 +18,9 @@ class Asset:
         self.min_trade_value = float(min_trade_value)
 
     def __log_and_print(self, msg):
+        # Logs are disabled when there is no log file
+        if self.log_file is None:
+            return
         with open(self.log_file, "a") as f:
             f.write(f"{msg}\n")
         #print(msg)
@@ -60,6 +63,8 @@ class Asset:
         }
 
     def __print_buy(self, buy_item):
+        if self.log_file is None:
+            return
         self.__log_and_print("************************ BUY ************************")
         self.__log_and_print(f"{'Ticker':<30}: {buy_item['ticker']:>10}")
         self.__log_and_print(f"{'Buy time':<30}: {buy_item['index']:>10}")
@@ -74,6 +79,8 @@ class Asset:
         self.__log_and_print("*****************************************************")
 
     def __print_sell(self, buy_item, sell_time, sell_price, final_amount, fees, final_yield):
+        if self.log_file is None:
+            return
         self.__log_and_print("************************ SELL ************************")
         self.__log_and_print(f"{'Ticker':<30}: {buy_item['ticker']:>10}")
         self.__log_and_print(f"{'Buy time':<30}: {buy_item['index']:>10}")
@@ -89,6 +96,8 @@ class Asset:
         self.__log_and_print("*****************************************************")
 
     def __print_partial_sell(self, buy_item, sell_time, sell_price, sell_qty, final_amount, fees, final_yield):
+        if self.log_file is None:
+            return
         self.__log_and_print("******************** PARTIAL SELL ********************")
         self.__log_and_print(f"{'Ticker':<30}: {buy_item['ticker']:>10}")
         self.__log_and_print(f"{'Buy time':<30}: {buy_item['index']:>10}")

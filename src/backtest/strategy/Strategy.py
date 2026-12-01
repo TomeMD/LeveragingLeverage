@@ -42,3 +42,13 @@ class Strategy:
         dmax = dd_df.groupby(cycle_id).cummin().to_numpy(dtype=np.float64)
 
         return price, ath, dd, dmax
+
+    @staticmethod
+    def compute_moving_average(prices, window=200):
+        # ma[t] = prices[max(0, t-window):t+1].mean() (i.e. mean from t-window to t)
+        ma = np.empty_like(prices)
+        for t in range(min(window, len(prices))):
+            ma[t] = prices[:t+1].mean()
+        if len(prices) > window:
+            ma[window:] = np.lib.stride_tricks.sliding_window_view(prices, window + 1).mean(axis=1)
+        return ma

@@ -97,7 +97,7 @@ def evaluate_threshold_config(strategy_builder, periods_data, config_values) -> 
     summaries = []
     for period_name, input_data in periods_data.items():
         # Initialise strategy
-        strategy = strategy_builder(INITIAL_CAPITAL, entry_thresholds, input_data, rotate, risk_control, yield_targets, yield_values, DEBT_YIELD)
+        strategy = strategy_builder(INITIAL_CAPITAL, entry_thresholds, input_data, rotate, risk_control, yield_targets, yield_values, DEBT_YIELD, log_enabled=False)
 
         # Backtest strategy and retrieve results
         metrics = retrieve_backtest_results(strategy, input_data)

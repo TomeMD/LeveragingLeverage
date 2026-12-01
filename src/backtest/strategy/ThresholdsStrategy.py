@@ -9,7 +9,7 @@ from src.backtest.strategy.Wallet import Wallet
 
 class ThresholdsStrategy(Strategy):
 
-    def __init__(self, initial_capital, entry_thresholds, input_dfs, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional=True):
+    def __init__(self, initial_capital, entry_thresholds, input_dfs, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional=True, log_enabled=True):
         super().__init__("Thresholds", initial_capital, input_dfs)
         # Sort thresholds from the smallest to the biggest drawdown
         self.entry_thresholds = dict(sorted(entry_thresholds.items(), reverse=True))
@@ -28,9 +28,11 @@ class ThresholdsStrategy(Strategy):
         for buy_pct, buy_type in self.entry_thresholds.values():
             self.max_pcts[buy_type] = max(self.max_pcts.get(buy_type, 0.0), buy_pct)
 
-        # Initialise logs directory
-        LOGS_DIR.mkdir(exist_ok=True)
-        self.log_path = LOGS_DIR / "thresholds.log"
+        # Initialise logs directory (logs can be disabled, e.g. in batch evaluations, where they slow down every run)
+        self.log_path = None
+        if log_enabled:
+            LOGS_DIR.mkdir(exist_ok=True)
+            self.log_path = LOGS_DIR / "thresholds.log"
 
     def has_higher_low(self, prices, t, lookback=120):
         if t < lookback + 2:
@@ -54,19 +56,16 @@ class ThresholdsStrategy(Strategy):
         # Check if the last minimum t is higher than the previous one t-1, indicating the trend may have changed
         return local_mins[-1] > local_mins[-2]
 
-    def update_x3_pause_state(self, dd, prices, t):
+    def update_x3_pause_state(self, dd, prices, ma200, t):
         self.min_dd_seen = min(self.min_dd_seen, dd)
         price = prices[t]
-        ma200 = prices[max(0, t-200):t+1].mean()
 
-        pause_condition = (dd <= -0.35 and price < ma200 and not self.has_higher_low(prices, t))
-
-        resume_condition = (price > ma200 and (dd - self.min_dd_seen) >= 0.10 and self.has_higher_low(prices, t))
-
-        if not self.pause_x3 and pause_condition:
-            self.pause_x3 = True
-
-        if self.pause_x3 and resume_condition:
+        # Pause x3 buys when a high risk situation is detected
+        if not self.pause_x3:
+            if dd <= -0.35 and price < ma200 and not self.has_higher_low(prices, t):
+                self.pause_x3 = True
+        # Resume x3 buys when recovery conditions are detected
+        elif price > ma200 and (dd - self.min_dd_seen) >= 0.10 and self.has_higher_low(prices, t):
             self.min_dd_seen = 0.0  # Reset min_dd_seen as a recovery is considered
             self.pause_x3 = False
 
@@ -175,6 +174,8 @@ class ThresholdsStrategy(Strategy):
         for lev_factor in self.assets:
             # Get asset from wallet
             asset = wallet.get_asset(lev_factor)
+            if not asset.get_buys():
+                continue
 
             # Check if the criteria to sell is matched
             buys_ready = self.get_buys_to_sell(asset, t)
@@ -199,7 +200,7 @@ class ThresholdsStrategy(Strategy):
 
     def backtest(self):
         # Clean log file from previous backtests
-        if os.path.exists(self.log_path):
+        if self.log_path is not None and os.path.exists(self.log_path):
             os.remove(self.log_path)
 
         # Convert time series DataFrames into numpy arrays (more efficient)
@@ -208,6 +209,8 @@ class ThresholdsStrategy(Strategy):
         prices, _, dd, _ = self.compute_drawdowns(self.input_dfs["x1"])
         # Leveraged assets only need their prices (drawdowns are always computed over x1)
         prices_dict = {asset: self.input_dfs[asset]['Adj Close'].to_numpy(dtype=np.float64) for asset in self.assets}
+        # MA200 of x1 is computed once for the whole period (only used by risk control)
+        ma200 = self.compute_moving_average(prices, 200) if self.risk_control else None
 
         # Initialise wallet
         wallet = Wallet(self.initial_capital)
@@ -224,7 +227,7 @@ class ThresholdsStrategy(Strategy):
 
             # Update x3 pause logic (only needs x1 prices)
             if self.risk_control:
-                self.update_x3_pause_state(current_dd, prices, t)
+                self.update_x3_pause_state(current_dd, prices, ma200[t], t)
 
             # Buy or rotate
             self.buy_or_rotate(wallet, t, current_dd, current_day)
