@@ -4,6 +4,7 @@ import streamlit as st
 from src.evaluation.batch_evaluation import evaluate_all_configurations, get_periods_coverage
 from src.backtest.strategy.builders import STRATEGY_BUILDERS
 from src.evaluation.configs import build_all_configurations, PERIODS
+from src.datasets.dates import get_date_bounds
 
 # Periods covered below this fraction by the dataset are evaluated, but a warning is shown
 MIN_COVERAGE = 0.9
@@ -186,7 +187,8 @@ def run():
     coverage = get_periods_coverage(df, PERIODS)
     periods = {name: dates for name, dates in PERIODS.items() if coverage[name] > 0.0}
     if not periods:
-        st.error(f"The loaded dataset ({df['Date'].min():%Y-%m-%d} to {df['Date'].max():%Y-%m-%d}) has no data in any evaluation period")
+        first, last = get_date_bounds(df)
+        st.error(f"The loaded dataset ({first:%Y-%m-%d} to {last:%Y-%m-%d}) has no data in any evaluation period")
         st.stop()
     skipped = [name for name in PERIODS if name not in periods]
     if skipped:

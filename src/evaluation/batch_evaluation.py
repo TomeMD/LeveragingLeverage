@@ -20,7 +20,8 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 import pandas as pd
 
-from src.utils.utils import _leverage_dataset
+from src.datasets.dates import filter_by_date_range
+from src.datasets.leverage import leverage_dataset
 from src.backtest.metrics import compute_metrics
 
 # ============================================================
@@ -63,17 +64,17 @@ def get_periods_coverage(df, periods):
     coverage = {}
     for period_name, (start, end) in periods.items():
         start_dt, end_dt = pd.to_datetime(start), pd.to_datetime(end)
-        dates = df.loc[(df['Date'] >= start_dt) & (df['Date'] <= end_dt), 'Date']
+        dates = filter_by_date_range(df, start_dt, end_dt)['Date']
         coverage[period_name] = (dates.max() - dates.min()).days / (end_dt - start_dt).days if len(dates) >= 2 else 0.0
     return coverage
 
 
-def get_input_data(config_assets, df, start_dt, end_dt):
-    input_data = {"x1": df[(df['Date'] >= start_dt) & (df['Date'] <= end_dt)].copy()}
+def get_input_data(config_assets, df, start, end):
+    input_data = {"x1": filter_by_date_range(df, start, end)}
     for asset in config_assets:
         if asset == "x1":
             continue
-        input_data[asset] = _leverage_dataset(input_data["x1"], L=float(asset[1:]), knockout_zero=True)
+        input_data[asset] = leverage_dataset(input_data["x1"], L=float(asset[1:]), knockout_zero=True)
     return input_data
 
 
@@ -81,7 +82,7 @@ def get_periods_data(df, periods):
     # Filter the dataset and build the leveraged assets only once per period (shared by all configurations)
     periods_data = {}
     for period_name, (start, end) in periods.items():
-        input_data = get_input_data(ASSETS, df, pd.to_datetime(start), pd.to_datetime(end))
+        input_data = get_input_data(ASSETS, df, start, end)
         # Skip periods without data (a backtest needs at least two rows)
         if len(input_data["x1"]) >= 2:
             periods_data[period_name] = input_data

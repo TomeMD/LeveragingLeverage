@@ -1,7 +1,9 @@
 import streamlit as st
 import pandas as pd
 from datetime import date
-from src.utils.utils import _show_day_range_slider, _leverage_dataset
+from src.utils.utils import _show_day_range_slider
+from src.datasets.dates import filter_by_date_range, get_date_bounds
+from src.datasets.leverage import leverage_dataset
 from src.backtest.utils import plot_backtest, translate_operation_days_to_dates, plot_wallet_chart
 from src.backtest.metrics import compute_metrics
 from src.backtest.strategy.builders import STRATEGY_BUILDERS
@@ -152,9 +154,9 @@ def update_data(start_date, end_date, df):
         st.stop()
 
     if st.session_state.get('data_params', ()) != (start_date, end_date):
-        _data["x1"] = df[(df['Date'] >= start_dt) & (df['Date'] <= end_dt)].copy()
-        _data["x2"] = _leverage_dataset(_data["x1"], L=2, knockout_zero=True)
-        _data["x3"] = _leverage_dataset(_data["x1"], L=3, knockout_zero=True)
+        _data["x1"] = filter_by_date_range(df, start_dt, end_dt)
+        _data["x2"] = leverage_dataset(_data["x1"], L=2, knockout_zero=True)
+        _data["x3"] = leverage_dataset(_data["x1"], L=3, knockout_zero=True)
         st.session_state.backtest_data = _data
         st.session_state.data_params = (start_date, end_date)
     else:
@@ -162,7 +164,8 @@ def update_data(start_date, end_date, df):
 
     # A backtest needs at least two rows
     if len(_data["x1"]) < 2:
-        st.error(f"Not enough data between the selected dates. The loaded dataset goes from {df['Date'].min():%Y-%m-%d} to {df['Date'].max():%Y-%m-%d}")
+        first, last = get_date_bounds(df)
+        st.error(f"Not enough data between the selected dates. The loaded dataset goes from {first:%Y-%m-%d} to {last:%Y-%m-%d}")
         st.stop()
 
     return _data
