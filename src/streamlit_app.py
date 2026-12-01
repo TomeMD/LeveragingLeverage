@@ -12,7 +12,7 @@ from src.dashboard import dashboard
 from src.backtest import backtest
 from src.evaluation import evaluation
 from src.settings import settings
-from src.paths import ensure_project_dirs
+from src.paths import ensure_project_dirs, IMG_DIR
 
 
 def dataset_info():
@@ -22,7 +22,9 @@ def dataset_info():
 
 def main():
     # Set Streamlit page configuration
-    st.set_page_config(page_title="Leverage Strategy", page_icon=":material/trending_up:", layout="wide")
+    st.set_page_config(page_title="Leveraging Leverage", page_icon=str(IMG_DIR / "logo_icon.svg"), layout="wide")
+    # Full logo in the sidebar, only the icon when the sidebar is collapsed
+    st.logo(str(IMG_DIR / "logo.svg"), icon_image=str(IMG_DIR / "logo_icon.svg"), size="large")
 
     # Ensure data and logs directories exist
     ensure_project_dirs()
@@ -36,7 +38,7 @@ def main():
         st.Page(settings.run, title="Settings", icon=":material/settings:", url_path="settings"),
     ], position="top")
 
-    st.title(":material/trending_up: Leveraging Leverage")
+    st.title("Leveraging Leverage")
 
     # Load sidebar
     sidebar.run()
