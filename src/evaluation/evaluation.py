@@ -1,9 +1,12 @@
 import time
 import pandas as pd
 import streamlit as st
-from src.evaluation.batch_evaluation import evaluate_all_configurations
+from src.evaluation.batch_evaluation import evaluate_all_configurations, get_periods_coverage
 from src.backtest.strategy.builders import STRATEGY_BUILDERS
 from src.evaluation.configs import build_all_configurations, PERIODS
+
+# Periods covered below this fraction by the dataset are evaluated, but a warning is shown
+MIN_COVERAGE = 0.9
 
 SCORE_FORMULA = [
     {"weight": 2.0, "metric": "cagr"},
@@ -179,6 +182,19 @@ def run():
         }[k],
     )
 
+    # Evaluate only the periods with data in the loaded dataset
+    coverage = get_periods_coverage(df, PERIODS)
+    periods = {name: dates for name, dates in PERIODS.items() if coverage[name] > 0.0}
+    if not periods:
+        st.error(f"The loaded dataset ({df['Date'].min():%Y-%m-%d} to {df['Date'].max():%Y-%m-%d}) has no data in any evaluation period")
+        st.stop()
+    skipped = [name for name in PERIODS if name not in periods]
+    if skipped:
+        st.warning(f"Periods without data in the loaded dataset (not evaluated): {', '.join(skipped)}")
+    partial = [f"{name} ({coverage[name]:.0%})" for name in periods if coverage[name] < MIN_COVERAGE]
+    if partial:
+        st.warning(f"Periods only partially covered by the loaded dataset: {', '.join(partial)}")
+
     evaluate = st.button("▶ Evaluate strategy")
     if evaluate:
         if st.session_state.get('strategy_key', '') != strategy_key:
@@ -190,7 +206,7 @@ def run():
 
         start = time.time()
         with st.spinner(f"Evaluating {len(configs)} configurations..."):
-            results = evaluate_all_configurations(strategy_builder, configs, PERIODS, df)
+            results = evaluate_all_configurations(strategy_builder, configs, periods, df)
             st.session_state.evaluation_results = results
         end = time.time()
         st.info(f"Successfully evaluated {len(configs)} configurations in {end - start:>.2f} seconds")

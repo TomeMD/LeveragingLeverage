@@ -54,6 +54,16 @@ def retrieve_backtest_results(strategy, input_data):
     return result
 
 
+def get_periods_coverage(df, periods):
+    # Fraction of each period (in calendar days) covered by the dataset, 0.0 if it has less than two rows
+    coverage = {}
+    for period_name, (start, end) in periods.items():
+        start_dt, end_dt = pd.to_datetime(start), pd.to_datetime(end)
+        dates = df.loc[(df['Date'] >= start_dt) & (df['Date'] <= end_dt), 'Date']
+        coverage[period_name] = (dates.max() - dates.min()).days / (end_dt - start_dt).days if len(dates) >= 2 else 0.0
+    return coverage
+
+
 def get_input_data(config_assets, df, start_dt, end_dt):
     input_data = {"x1": df[(df['Date'] >= start_dt) & (df['Date'] <= end_dt)].copy()}
     for asset in config_assets:
@@ -77,6 +87,9 @@ def evaluate_threshold_config(strategy_builder, df, periods, config_values) -> p
         start_dt, end_dt = pd.to_datetime(start), pd.to_datetime(end)
         assets = sorted({asset for _, asset in entry_thresholds.values()})
         input_data = get_input_data(assets, df, start_dt, end_dt)
+        # Skip periods without data in this dataset (a backtest needs at least two rows)
+        if len(input_data["x1"]) < 2:
+            continue
 
         # Initialise strategy
         strategy = strategy_builder(INITIAL_CAPITAL, entry_thresholds, input_data, rotate, risk_control, yield_targets, yield_values, DEBT_YIELD)

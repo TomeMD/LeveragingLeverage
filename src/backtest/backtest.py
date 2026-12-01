@@ -160,6 +160,11 @@ def update_data(start_date, end_date, df):
     else:
         _data = st.session_state.backtest_data
 
+    # A backtest needs at least two rows
+    if len(_data["x1"]) < 2:
+        st.error(f"Not enough data between the selected dates. The loaded dataset goes from {df['Date'].min():%Y-%m-%d} to {df['Date'].max():%Y-%m-%d}")
+        st.stop()
+
     return _data
 
 
