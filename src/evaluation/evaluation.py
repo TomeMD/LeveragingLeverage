@@ -8,6 +8,10 @@ from src.datasets.dates import get_date_bounds
 from src.settings.config import section_values
 from src.utils.utils import _get_settings
 
+# Rows shown in the heatmap: the browser processes every coloured cell again whenever the table width changes (e.g. when
+# folding the sidebar), and all the configurations (2028 x 19 periods) made the page lag
+HEATMAP_ROWS = [50, 100, 250, 500]
+
 # Settings sections that change the results (the minimum coverage only changes the warnings)
 RESULT_SECTIONS = ("capital", "costs")
 
@@ -147,10 +151,14 @@ def show_heatmap(ref_metric, df):
     pivot = pivot.loc[avg_score.index]
 
     st.subheader(f":material/grid_on: Strategy robustness heatmap ({ref_metric})")
-    st.dataframe(
-        pivot.style.background_gradient(cmap="RdYlGn"),
-        width='stretch'
-    )
+    n_rows = st.selectbox("Configurations shown", HEATMAP_ROWS, index=1, format_func=lambda n: f"Top {n}",
+                          help="Best configurations by the reference metric. All of them are in the ranking above.")
+
+    # Colours keep the scale of all the configurations in each period, not only the ones shown
+    styler = pivot.head(n_rows).style
+    for period in pivot.columns:
+        styler = styler.background_gradient(cmap="RdYlGn", subset=[period], vmin=pivot[period].min(), vmax=pivot[period].max())
+    st.dataframe(styler, width='stretch')
 
 
 def show_config_drilldown(df):
