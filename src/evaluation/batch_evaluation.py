@@ -73,7 +73,7 @@ def get_input_data(config_assets, df, start_dt, end_dt):
     for asset in config_assets:
         if asset == "x1":
             continue
-        input_data[asset] = _leverage_dataset(input_data["x1"], L=int(asset[-1]), knockout_zero=True)
+        input_data[asset] = _leverage_dataset(input_data["x1"], L=float(asset[1:]), knockout_zero=True)
     return input_data
 
 

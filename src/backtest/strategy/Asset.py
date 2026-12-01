@@ -179,14 +179,14 @@ class Asset:
         return self.buys
 
     def get_extra_cash(self, t):
-        self.invested_value = self.invested_qty * self.prices[t]
-        return max(self.invested_value - self.max_eur, 0)
+        return max(self.__get_invested_value(t) - self.max_eur, 0)
 
     # Buy shares using cash
     # Returns (success, fees, amount bought). Amount bought can be lower than amount_eur if fractional shares are not allowed
     def cash_buy(self, amount_eur, t, dd):
         # Check investment upper limit is not surpassed (max_eur should be >0, -1 means there is no limit)
-        if 0 < self.max_eur < self.invested_eur + amount_eur:
+        # A small tolerance avoids false errors due to float rounding (e.g. buying exactly up to max_eur)
+        if self.max_eur > 0 and self.invested_eur + amount_eur > self.max_eur + 1e-6:
             raise ValueError(f"Trying to buy more than {self.max_eur} of {self.ticker} using cash. Aborting...")
 
         # Add buy
