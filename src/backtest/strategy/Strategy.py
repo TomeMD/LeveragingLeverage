@@ -49,6 +49,6 @@ class Strategy:
         ma = np.empty_like(prices)
         for t in range(min(window-1, len(prices))):
             ma[t] = prices[:t+1].mean()
-        if len(prices) > window:
+        if len(prices) >= window:
             ma[window-1:] = np.lib.stride_tricks.sliding_window_view(prices, window).mean(axis=1)
         return ma
