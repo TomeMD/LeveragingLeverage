@@ -5,8 +5,18 @@ from src.paths import DATA_DIR
 
 
 def load_csv(path):
-    df = pd.read_csv(path, index_col=0)
+    df = pd.read_csv(path)
+    # Drop the index column written by DataFrame.to_csv (it has no name), if there is one
+    df = df.loc[:, ~df.columns.str.startswith("Unnamed")]
+    missing = {"Date", "Adj Close"} - set(df.columns)
+    if missing:
+        raise ValueError(f"missing columns {sorted(missing)}")
+
     df['Date'] = pd.to_datetime(df['Date'])
+    df = df.sort_values('Date').reset_index(drop=True)
+    # Days since the first date, if the CSV does not include them (e.g. not downloaded with this app)
+    if 'Days' not in df.columns:
+        df['Days'] = (df['Date'] - df['Date'].min()).dt.days
     return df
 
 

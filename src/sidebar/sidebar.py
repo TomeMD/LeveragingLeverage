@@ -17,6 +17,7 @@ def run():
                     df = load_csv(uploaded_file)
                     _set_dataset(df)
                     st.session_state['csv_file_id'] = uploaded_file.file_id
+                    st.sidebar.success("CSV loaded")
                 except Exception as e:
                     st.sidebar.error(f"Error reading CSV file: {e}")
             else:
@@ -40,6 +41,10 @@ def run():
         _add_available_plot("Price over time")
         df = st.session_state['df']
 
+        # Leveraged assets and backtests assume one row per trading day (TER, MA200 and lookbacks are counted in rows)
+        if df['Date'].diff().dt.days.median() > 4:
+            st.sidebar.warning("This dataset does not look daily. Leveraged assets and backtests assume one row per "
+                               "trading day, so their results will not be realistic.")
 
         st.sidebar.markdown("#### Create leveraged dataset")
         lev_L = st.sidebar.number_input("Leverage Factor (L)", value=3.0, step=0.5)
@@ -50,7 +55,7 @@ def run():
                 st.session_state.setdefault('leveraged_df', {})[f"x{lev_L}"] = lev_df
                 st.session_state['leveraged_created'] = True
                 _add_available_plot(f"Original vs Leveraged x{lev_L}")
-                st.success("Leveraged dataset successfully created")
+                st.sidebar.success("Leveraged dataset successfully created")
             except Exception as e:
                 st.sidebar.error(f"Error while creating leveraged dataset: {e}")
 
