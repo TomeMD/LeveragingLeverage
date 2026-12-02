@@ -7,6 +7,7 @@ from src.evaluation.configs import build_all_configurations, PERIODS
 from src.datasets.dates import get_date_bounds
 from src.settings.config import section_values
 from src.utils.utils import _get_settings
+from src.glossary.terms import tip
 
 # Rows shown in the heatmap: the browser processes every coloured cell again whenever the table width changes (e.g. when
 # folding the sidebar), and all the configurations (2028 x 19 periods) made the page lag
@@ -14,6 +15,9 @@ HEATMAP_ROWS = [50, 100, 250, 500]
 
 # Settings sections that change the results (the minimum coverage only changes the warnings)
 RESULT_SECTIONS = ("capital", "costs")
+
+# Names of the metrics that can be chosen as reference
+REF_METRICS = {"score": "Score", "cagr": "CAGR", "adjusted_cagr": "Adjusted CAGR", "tuw": "TUW"}
 
 SCORE_FORMULA = [
     {"weight": 2.0, "metric": "cagr"},
@@ -79,20 +83,30 @@ def augment_metrics(df):
     return df
 
 
+def _column_helps(columns, index=None):
+    # Tooltips of the result columns (and of the index column) from the glossary
+    helps = {c: st.column_config.Column(help=tip(c)) for c in columns if tip(c)}
+    if index and tip(index):
+        helps["_index"] = st.column_config.Column(help=tip(index))
+    return helps
+
+
 def show_global_kpis(ref_metric, df):
     best_config = df.groupby("config")[ref_metric].mean().sort_values(ascending=asc_is_better(ref_metric)).index[0]
 
     best_df = df[df["config"] == best_config]
 
-    c1, c2, c3, c4, c5, c6, c7 = st.columns(7)
-    c1.metric(":material/emoji_events: Best config", best_config, help=best_config)
-
-    c2.metric("Avg CAGR", f"{best_df['cagr'].mean():.2%}", help="Compound Annual Growth Rate (CAGR)")
-    c3.metric("Avg Adjusted CAGR", f"{best_df['adjusted_cagr'].mean():.2%}", help="CAGR adjusted by the amount of days invested")
-    c4.metric("Avg debt cost", f"{best_df['debt_cost'].mean():,.0f} €")
-    c5.metric("Avg score", f"{best_df['score'].mean():.2f}", help=formula_str(SCORE_FORMULA))
-    c6.metric("Avg TUW", f"{best_df['tuw'].mean():.2%}", help="Time Under Water (TUW)")
-    c7.metric("Worst period score", f"{best_df['score'].min():.2f}")
+    # The name of the best configuration is too long for a metric: it goes in its own line, its metrics below
+    st.markdown(f"**:material/emoji_events: Best configuration** by {REF_METRICS[ref_metric]}: `{best_config}`",
+                help=tip("config"))
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Avg CAGR", f"{best_df['cagr'].mean():.2%}", help=tip("avg_cagr"), border=True)
+    c2.metric("Avg Adjusted CAGR", f"{best_df['adjusted_cagr'].mean():.2%}", help=tip("avg_adjusted_cagr"), border=True)
+    c3.metric("Avg TUW", f"{best_df['tuw'].mean():.2%}", help=tip("avg_tuw"), border=True)
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Avg score", f"{best_df['score'].mean():.2f}", help=formula_str(SCORE_FORMULA), border=True)
+    c2.metric("Worst period score", f"{best_df['score'].min():.2f}", help=tip("worst_score"), border=True)
+    c3.metric("Avg debt cost", f"{best_df['debt_cost'].mean():,.0f} €", help=tip("avg_debt_cost"), border=True)
 
 
 def show_global_ranking(ref_metric, df):
@@ -116,7 +130,8 @@ def show_global_ranking(ref_metric, df):
         ranking.style
         .background_gradient(subset=["avg_score"], cmap="RdYlGn")
         .background_gradient(subset=["worst_score"], cmap="RdYlGn"),
-        width='stretch'
+        width='stretch',
+        column_config=_column_helps(ranking.columns, index="config"),
     )
 
 
@@ -134,7 +149,8 @@ def show_best_by_period(ref_metric, df):
             "debt_time",
             "score"
         ]].round(3),
-        width='stretch'
+        width='stretch',
+        column_config=_column_helps(["period", "config", "cagr", "tuw", "debt_cost", "debt_time", "score"]),
     )
 
 
@@ -172,7 +188,8 @@ def show_config_drilldown(df):
     st.dataframe(
         df[df["config"] == config]
         .sort_values("period"),
-        width='stretch'
+        width='stretch',
+        column_config=_column_helps(df.columns),
     )
 
 
@@ -239,8 +256,8 @@ def run():
         # Select reference metric to choose best strategy
         ref_metric = st.selectbox(
             "Reference metric",
-            options=["score", "cagr", "adjusted_cagr", "tuw"],
-            format_func=lambda k: {"score": "Score", "cagr": "CAGR", "adjusted_cagr": "Adjusted CAGR", "tuw": "TUW"}[k],
+            options=list(REF_METRICS),
+            format_func=lambda k: REF_METRICS[k],
         )
 
         global_results = flatten_results(st.session_state.evaluation_results)

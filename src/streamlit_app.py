@@ -12,6 +12,7 @@ from src.dashboard import dashboard
 from src.backtest import backtest
 from src.evaluation import evaluation
 from src.settings import settings
+from src.glossary import glossary
 from src.paths import ensure_project_dirs, IMG_DIR
 
 
@@ -34,8 +35,9 @@ def main():
         st.Page(dashboard.run, title="Dashboard", icon=":material/dashboard:", url_path="dashboard", default=True),
         st.Page(backtest.run, title="Backtest", icon=":material/science:", url_path="backtest"),
         st.Page(evaluation.run, title="Evaluation", icon=":material/leaderboard:", url_path="evaluation"),
-        st.Page(dataset_info, title="Dataset Info", icon=":material/info:", url_path="dataset-info"),
         st.Page(settings.run, title="Settings", icon=":material/settings:", url_path="settings"),
+        st.Page(dataset_info, title="Dataset Info", icon=":material/info:", url_path="dataset-info"),
+        st.Page(glossary.run, title="Help", icon=":material/help:", url_path="help"),
     ], position="top")
 
     st.title("Leveraging Leverage")
