@@ -40,8 +40,6 @@ def main():
         st.Page(glossary.run, title="Help", icon=":material/help:", url_path="help"),
     ], position="top")
 
-    st.title("Leveraging Leverage")
-
     # Load sidebar
     sidebar.run()
 
