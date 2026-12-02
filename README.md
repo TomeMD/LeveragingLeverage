@@ -42,7 +42,7 @@ Linux:
 
 
 
-## Leverage & borrowing are modelling
+## Leverage & borrowing modelling
 
 - **Leverage**: Daily returns of the base series are multiplied by a leverage factor L, NAV evolves by compounding these leveraged daily returns. Then, volatility decay is properly emulated.
 - **TER (total expense ratio)**: Applied as a daily multiplicative fee derived from an annual TER parameter.
@@ -95,7 +95,7 @@ Workflow:
 Workflow:
 
 1. Prepare base price series in the sidebar (CSV or download from Yahoo Finance).
-2. Go to "🧠 Evaluation" tab, just click "Evaluate" and wait.
+2. Go to "🧠 Evaluation" tab, select the periods you want to test, then click "Evaluate" and wait.
 3. Inspect logs, gross/net metrics, and comparative summaries vs baseline. You can see more details of the configurations tested under `src/evaluation/configs.py`.
 
 
