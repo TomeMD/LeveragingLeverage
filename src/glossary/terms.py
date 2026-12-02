@@ -164,7 +164,83 @@ STRATEGY = {
         "and the remainder stays in cash. The savings in x1 always allow fractions (it is a fund)."),
 }
 
-TERMS = {**RESULTS, **EVALUATION, **STRATEGY}
+# Statistics and features of the loaded dataset (Dataset Info page)
+DATASET = {
+    "periodicity": Term(
+        "Periodicity",
+        "Usual spacing between rows, from the median number of days between consecutive dates.",
+        "Daily data has one row per trading day. Leveraged assets and backtests assume daily data: their TER, the MA200 "
+        "and the lookbacks of the strategy are counted in rows."),
+    "missing_weekdays": Term(
+        "Weekdays without data",
+        "Monday to Friday dates between the first and the last date without a row (holidays included).",
+        "Markets close on holidays, about 9 weekdays a year in the US, so most of these are not missing data. Many more "
+        "than that, or a long gap, can mean that rows are missing. Only computed for daily data."),
+    "longest_gap": Term(
+        "Longest gap",
+        "Most calendar days between two consecutive rows, with those two dates.",
+        "A normal weekend is 3 days. Longer gaps are closures (e.g. the US bank holiday of March 1933, or September "
+        "2001) or missing data."),
+    "real_high_low": Term(
+        "Real High/Low since",
+        "First date in which High and Low differ: before it, the dataset repeats the close as High and Low.",
+        "Old index data only has the close of each day. In the S&P 500 of Yahoo Finance, High and Low are real from "
+        "1962. Anything that uses the range of the day (High/Low) is only realistic from this date."),
+    "dividends": Term(
+        "Dividends included",
+        "Whether Adj Close includes the dividends. No when it equals Close in every row: a price index.",
+        "A price index such as ^GSPC does not reinvest the dividends, so its returns (and the backtests on it) are lower "
+        "than those of an accumulating ETF. Yes when Adj Close differs from Close: Yahoo Finance adjusts it for the "
+        "dividends and splits (e.g. QQQ)."),
+    "annual_return": Term(
+        "Annualised return",
+        "Constant yearly return that turns the first price into the last one (price only, without dividends or costs).",
+        "The CAGR of the index itself over the whole dataset. Below it, the growth multiple of the whole dataset.",
+        r"\text{Annualised return} = \left(\frac{P_{\text{last}}}{P_{\text{first}}}\right)^{365 / \text{days}} - 1",
+        "From 100 to 400 points in 20 years (7,305 days): 4^(365/7,305) − 1 = 7.17%."),
+    "volatility": Term(
+        "Volatility",
+        "Standard deviation of the daily returns, annualised: how much the price usually moves in a year.",
+        "The daily returns are scaled to a year with the square root of the rows per year (about 252 trading days). The "
+        "rolling volatility chart computes it over the last year of each date.",
+        r"\sigma_{\text{annual}} = \sigma_{\text{daily}} \times \sqrt{\text{rows per year}}",
+        "A daily standard deviation of 1.2% gives 1.2% × √252 = 19% a year."),
+    "drawdown": Term(
+        "Drawdown",
+        "How far the price is below its highest price until that date (0% at a new maximum).",
+        "The strategy buys on drawdowns: its entry thresholds are drawdowns of the index. The max drawdown is the deepest "
+        "one of the dataset, and the current drawdown the one of the last date.",
+        r"\text{Drawdown}_t = \frac{P_t}{\max_{s \le t} P_s} - 1",
+        "A maximum of 5,000 points and a price of 4,000: 4,000 / 5,000 − 1 = −20%."),
+    "drawdown_episode": Term(
+        "Deepest drawdowns",
+        "The worst falls of the dataset: from a maximum (peak) to the lowest price (trough) until the price is back at that maximum (recovery).",
+        "Decline: time from the peak to the trough. Recovery: from the trough back to the peak price (\"Not yet\" if it "
+        "has not recovered). Underwater: from the peak to the recovery, or to the last date if it has not recovered.",
+        example="S&P 500, 1929: peak on 1929-09-16, trough on 1932-06-01 (−86%), back at the peak on 1954-09-22."),
+    "longest_underwater": Term(
+        "Longest underwater",
+        "Longest time below a previous maximum: from that maximum to the first date back at it (or to today).",
+        "How long a buy and hold of the index at its worst moment took to break even, without dividends. It is not "
+        "always the deepest drawdown: a shallower fall can take longer to recover.",
+        example="S&P 500: from the maximum of 1929-09-16 until 1954-09-22, 25 years."),
+    "best_worst": Term(
+        "Best and worst day",
+        "Highest and lowest return of a single row (day) against the previous one, with its date."),
+    "positive_share": Term(
+        "Positive days",
+        "Share of the rows (days) in which the price went up."),
+    "rows_per_year": Term(
+        "Rows per year",
+        "Rows of the dataset divided by its years: about 252 trading days with daily data. Used to annualise the volatility."),
+    "ma200": Term(
+        "MA200",
+        "Mean of the last 200 prices (rows), as the risk control of the strategy computes it.",
+        "The 200-day moving average. In the first 199 rows it is the mean of all the prices until then. The risk control "
+        "pauses x3 buys when the index is below it, among other conditions."),
+}
+
+TERMS = {**RESULTS, **EVALUATION, **STRATEGY, **DATASET}
 
 
 def tip(key):

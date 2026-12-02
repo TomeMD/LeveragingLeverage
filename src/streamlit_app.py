@@ -13,12 +13,8 @@ from src.backtest import backtest
 from src.evaluation import evaluation
 from src.settings import settings
 from src.glossary import glossary
+from src.dataset_info import dataset_info
 from src.paths import ensure_project_dirs, IMG_DIR
-
-
-def dataset_info():
-    # Placeholder page until Dataset Info is implemented
-    st.info("Dataset info is not yet implemented")
 
 
 def main():
@@ -36,7 +32,7 @@ def main():
         st.Page(backtest.run, title="Backtest", icon=":material/science:", url_path="backtest"),
         st.Page(evaluation.run, title="Evaluation", icon=":material/leaderboard:", url_path="evaluation"),
         st.Page(settings.run, title="Settings", icon=":material/settings:", url_path="settings"),
-        st.Page(dataset_info, title="Dataset Info", icon=":material/info:", url_path="dataset-info"),
+        st.Page(dataset_info.run, title="Dataset Info", icon=":material/info:", url_path="dataset-info"),
         st.Page(glossary.run, title="Help", icon=":material/help:", url_path="help"),
     ], position="top")
 

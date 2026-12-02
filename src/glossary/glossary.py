@@ -1,6 +1,6 @@
 import streamlit as st
 from dataclasses import fields
-from src.glossary.terms import RESULTS, EVALUATION, STRATEGY
+from src.glossary.terms import RESULTS, EVALUATION, STRATEGY, DATASET
 from src.settings.config import Settings, DEFAULTS
 from src.evaluation.evaluation import SCORE_FORMULA
 
@@ -54,6 +54,9 @@ def run():
             with st.expander(f.metadata["label"]):
                 st.markdown(f.metadata["help"])
                 st.caption(f"Default value: {getattr(DEFAULTS, f.name):,}")
+
+    st.subheader(":material/info: Dataset Info")
+    shown += _show_terms(DATASET, query)
 
     if query and not shown:
         st.info(f"Nothing matches \"{query}\"")

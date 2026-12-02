@@ -11,7 +11,7 @@ DERIVED_KEYS = ['leveraged_df', 'leveraged_created', 'available_plots', 'backtes
 
 # Zoom buttons above the charts with dates: months shown back from the last date (None: all the dates)
 ZOOM_PERIODS = {"1M": 1, "6M": 6, "1Y": 12, "5Y": 60, "All": None}
-ZOOM_HINT = ("Drag a box on the chart to zoom in on those dates, rebased to 100 at the first one. "
+ZOOM_HINT = ("Drag a box on the chart to zoom in on those dates{}. "
              "The buttons show the last months or years, and All the whole period.")
 
 
@@ -60,9 +60,9 @@ def _clear_data_and_logs():
     _clear_logs()
 
 
-def _chart_zoom(name, dates):
-    """Zoom controls above a chart with dates: period buttons and log scale. Returns the window of dates to draw,
-    (start, end) or None for all of them, and whether the y axis is logarithmic. A box drawn on the chart
+def _chart_zoom(name, dates, log=True):
+    """Zoom controls above a chart with dates: period buttons and log scale (only if log). Returns the window of dates
+    to draw, (start, end) or None for all of them, and whether the y axis is logarithmic. A box drawn on the chart
     (see _show_zoomable_chart) also sets the window."""
     boxes = st.session_state.setdefault("chart_zoom", {})
     period_key = f"{name}_period"
@@ -76,8 +76,8 @@ def _chart_zoom(name, dates):
 
     c1, c2 = st.columns([3, 1], vertical_alignment="center")
     period = c1.segmented_control("Period", list(ZOOM_PERIODS), key=period_key, on_change=on_period, label_visibility="collapsed")
-    log_y = c2.toggle("Log scale", key=f"{name}_log_y",
-                      help="Logarithmic y axis: the same percentage change looks the same at any level")
+    log_y = log and c2.toggle("Log scale", key=f"{name}_log_y",
+                              help="Logarithmic y axis: the same percentage change looks the same at any level")
 
     first, last = dates.min(), dates.max()
     if name in boxes:
@@ -93,9 +93,10 @@ def _chart_zoom(name, dates):
     return window, log_y
 
 
-def _show_zoomable_chart(name, fig, **kwargs):
+def _show_zoomable_chart(name, fig, rebase=True, **kwargs):
     # Plotly chart where a box drawn with the mouse zooms in: Streamlit draws it again with only those dates
-    # (the zoom of Plotly itself only changes the axes, it cannot rebase the values to the new first date)
+    # (the zoom of Plotly itself only changes the axes, it cannot rebase the values to the new first date).
+    # rebase only changes the hint below the chart: the caller draws the values rebased or not
     version = st.session_state.get(f"{name}_chart_version", 0)
     key = f"{name}_chart_{version}"
 
@@ -111,4 +112,4 @@ def _show_zoomable_chart(name, fig, **kwargs):
     # Plotly's own zoom tools are removed: they do not rebase the values
     st.plotly_chart(fig, key=key, on_select=on_select, selection_mode="box", config={
         "modeBarButtonsToRemove": ["zoom2d", "pan2d", "select2d", "lasso2d", "zoomIn2d", "zoomOut2d", "autoScale2d"]}, **kwargs)
-    st.caption(ZOOM_HINT)
+    st.caption(ZOOM_HINT.format(", rebased to 100 at the first one" if rebase else ""))

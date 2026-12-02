@@ -75,3 +75,50 @@ def plot_combined_original_and_leveraged(orig: pd.DataFrame, leveraged: pd.DataF
     fig.update_layout(title=title or "Original vs Leveraged", xaxis_title=date_col, yaxis_title=y_title, height=500, template="plotly_white")
     set_y_scale(fig, log_y)
     return fig
+
+# Charts of the Dataset Info page (features computed by src.datasets.stats)
+def plot_drawdown(df: pd.DataFrame, date_col: str = "Date"):
+    # Drawdown of each date from the maximum price until then (negative, 0 at a new maximum)
+    fig = go.Figure(go.Scatter(x=df[date_col], y=df["Drawdown"] * 100, mode="lines", fill="tozeroy", name="Drawdown",
+                               line=dict(color="#d62728", width=1), hovertemplate="%{x|%Y-%m-%d}: %{y:.2f}%<extra></extra>"))
+    fig.update_layout(title="Drawdown from the maximum", xaxis_title=date_col, yaxis_title="Drawdown (%)", height=450,
+                      template="plotly_white")
+    fig.update_yaxes(ticksuffix="%", showgrid=True)
+    return fig
+
+
+def plot_price_ma(df: pd.DataFrame, ma_col: str, date_col: str = "Date", value_col: str = "Adj Close", log_y: bool = False):
+    # Price with its moving average (the one the risk control of the strategy uses)
+    fig = go.Figure([go.Scatter(x=df[date_col], y=df[value_col], mode="lines", name=value_col),
+                     go.Scatter(x=df[date_col], y=df[ma_col], mode="lines", name=ma_col, line=dict(dash="dot"))])
+    fig.update_layout(title=f"Price and {ma_col}", xaxis_title=date_col, yaxis_title=value_col, height=450,
+                      template="plotly_white", hovermode="x unified")
+    set_y_scale(fig, log_y)
+    return fig
+
+
+def plot_volatility(df: pd.DataFrame, average: float, date_col: str = "Date"):
+    # Rolling annualised volatility, with the volatility of the whole dataset as a reference line
+    fig = go.Figure(go.Scatter(x=df[date_col], y=df["Volatility"] * 100, mode="lines", name="Rolling volatility",
+                               hovertemplate="%{x|%Y-%m-%d}: %{y:.1f}%<extra></extra>"))
+    fig.add_hline(y=average * 100, line_dash="dot", annotation_text=f"Whole dataset: {average:.1%}",
+                  annotation_position="top left")
+    fig.update_layout(title="Rolling volatility (1 year, annualised)", xaxis_title=date_col,
+                      yaxis_title="Volatility (%)", height=450, template="plotly_white")
+    fig.update_yaxes(ticksuffix="%", rangemode="tozero", showgrid=True)
+    return fig
+
+
+def plot_returns_histogram(returns: pd.Series, label: str = "Daily returns", log_y: bool = False):
+    # Distribution of the returns, with the mean and one standard deviation each side
+    values = returns.dropna() * 100
+    fig = go.Figure(go.Histogram(x=values, nbinsx=200, name=label, hovertemplate="%{x}%: %{y} rows<extra></extra>"))
+    mean, std = values.mean(), values.std()
+    for x, text in ((mean, "mean"), (mean - std, "-1σ"), (mean + std, "+1σ")):
+        fig.add_vline(x=x, line_dash="dot", line_width=1, annotation_text=text, annotation_position="top")
+    fig.update_layout(title=f"Distribution of the {label.lower()}", xaxis_title="Return (%)",
+                      yaxis_title="Rows", height=450, template="plotly_white", bargap=0.05)
+    fig.update_xaxes(ticksuffix="%")
+    if log_y:
+        fig.update_yaxes(type="log")
+    return fig
