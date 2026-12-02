@@ -112,7 +112,16 @@ EVALUATION = {
         "Total value divided by the base scenario (above 1, the strategy ends with more money).",
         formula=r"\frac{\text{Total value}}{\text{Base scenario}}",
         example="19,314 € against a base scenario of 8,642 € gives 2.23."),
-    "period": Term("Period", "Historical window in which every configuration is backtested."),
+    "period": Term(
+        "Period",
+        "Historical window in which every configuration is backtested.",
+        "The loaded dataset is split into consecutive periods of the chosen length (5 years by default) from its "
+        "first date. The last period also takes the remaining time when it is shorter than that length."),
+    "coverage": Term(
+        "Coverage",
+        "Share of the period covered by the loaded dataset, from its first to its last date in the period.",
+        "Periods without data in the loaded dataset are not evaluated. Periods covered below the minimum coverage of "
+        "Settings are evaluated anyway, with a warning, because their results cover a shorter time."),
     "config": Term(
         "Configuration",
         "Entry thresholds (T), yield targets (Y), and whether Rotate (ROT) and Risk control (RC) are on.",

@@ -15,7 +15,6 @@ You only need to adapt ONE function call:
 so it connects with your existing backtest logic.
 """
 
-import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 import pandas as pd
@@ -137,13 +136,9 @@ def _evaluate_config_in_worker(config_values):
     return evaluate_threshold_config(_worker_data["strategy_builder"], _worker_data["periods_data"], config_values, _worker_data["settings"])
 
 
-def evaluate_all_configurations(strategy_builder, configs, periods, df, settings=DEFAULTS, max_workers=None):
+def evaluate_all_configurations(strategy_builder, configs, periods, df, workers, settings=DEFAULTS):
     # Input data is computed once for each period
     periods_data = get_periods_data(df, periods, settings.ter)
-
-    # One process per CPU by default
-    cpu_count = getattr(os, "process_cpu_count", os.cpu_count)
-    workers = max_workers or cpu_count() or 1
 
     # Sequential evaluation (useful for debugging, breakpoints do not work inside worker processes)
     if workers == 1:

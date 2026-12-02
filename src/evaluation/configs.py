@@ -1,26 +1,27 @@
 import itertools
+import pandas as pd
 
-PERIODS = {
-    "1927-1935": ("1927-01-01", "1935-12-31"),
-    "1935-1940": ("1935-01-01", "1940-12-31"),
-    "1940-1945": ("1940-01-01", "1945-12-31"),
-    "1945-1950": ("1945-01-01", "1950-12-31"),
-    "1950-1955": ("1950-01-01", "1955-12-31"),
-    "1955-1960": ("1955-01-01", "1960-12-31"),
-    "1960-1965": ("1960-01-01", "1965-12-31"),
-    "1965-1970": ("1965-01-01", "1970-12-31"),
-    "1970-1975": ("1970-01-01", "1975-12-31"),
-    "1975-1980": ("1975-01-01", "1980-12-31"),
-    "1980-1985": ("1980-01-01", "1985-12-31"),
-    "1985-1990": ("1985-01-01", "1990-12-31"),
-    "1990-1995": ("1990-01-01", "1995-12-31"),
-    "1995-2000": ("1995-01-01", "2000-12-31"),
-    "2000-2005": ("2000-01-01", "2005-12-31"),
-    "2005-2010": ("2005-01-01", "2010-12-31"),
-    "2010-2015": ("2010-01-01", "2015-12-31"),
-    "2015-2020": ("2015-01-01", "2020-12-31"),
-    "2020-2026": ("2020-01-01", "2026-12-31"),
-}
+# Default length of the evaluation periods, in years
+DEFAULT_PERIOD_YEARS = 5
+
+
+def build_periods(first_date, last_date, years=DEFAULT_PERIOD_YEARS):
+    """Consecutive evaluation periods of `years` years from the first date of the data, without overlapping (each one
+    starts the day after the previous one ends). The last period also takes the remaining time when it is shorter than
+    `years`, and with less than `years` years of data there is a single period."""
+    start, end = pd.Timestamp(first_date).normalize(), pd.Timestamp(last_date).normalize()
+    years = max(1, int(years))
+    # Start of each period (computed from the first date, so leap days do not shift the next ones)
+    starts = [start]
+    while start + pd.DateOffset(years=years * len(starts)) <= end:
+        starts.append(start + pd.DateOffset(years=years * len(starts)))
+    # An incomplete last period is merged into the previous one (if it only lacks a few days, e.g. because the data
+    # ends on the last trading day of the year, it counts as complete)
+    if len(starts) > 1 and starts[-1] + pd.DateOffset(years=years) - pd.Timedelta(days=1) > end + pd.Timedelta(days=7):
+        starts.pop()
+    ends = [s - pd.Timedelta(days=1) for s in starts[1:]] + [end]
+    return {(f"{s:%Y}-{e:%Y}" if s.year != e.year else f"{s:%Y}"): (f"{s:%Y-%m-%d}", f"{e:%Y-%m-%d}") for s, e in zip(starts, ends)}
+
 
 t_x2_30_x3_70 = {
     -0.10: (0.05, "x2"),

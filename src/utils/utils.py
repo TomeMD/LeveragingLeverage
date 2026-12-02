@@ -7,7 +7,7 @@ from src.settings.config import Settings
 
 # Session state keys computed from the loaded dataset (they must be removed when the dataset changes)
 DERIVED_KEYS = ['leveraged_df', 'leveraged_created', 'available_plots', 'backtest_data', 'data_params',
-                'backtest_run', 'evaluation_results', 'evaluation_settings', 'chart_zoom']
+                'backtest_run', 'evaluation_results', 'evaluation_settings', 'evaluation_periods_used', 'chart_zoom']
 
 # Zoom buttons above the charts with dates: months shown back from the last date (None: all the dates)
 ZOOM_PERIODS = {"1M": 1, "6M": 6, "1Y": 12, "5Y": 60, "All": None}
