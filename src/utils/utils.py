@@ -102,7 +102,7 @@ def _show_zoomable_chart(name, fig, **kwargs):
     def on_select():
         box = st.session_state[key]["selection"]["box"]
         if box:
-            start, end = sorted(pd.to_datetime(box[0]["x"]))
+            start, end = sorted(pd.Timestamp(x) for x in box[0]["x"])
             st.session_state["chart_zoom"][name] = (start, end)
             st.session_state[f"{name}_period"] = None  # No period button selected while zoomed in with a box
             st.session_state[f"{name}_chart_version"] = version + 1  # New chart widget, without the box drawn
@@ -110,5 +110,5 @@ def _show_zoomable_chart(name, fig, **kwargs):
     fig.update_layout(dragmode="select")
     # Plotly's own zoom tools are removed: they do not rebase the values
     st.plotly_chart(fig, key=key, on_select=on_select, selection_mode="box", config={
-        "modeBarButtonsToRemove": ["zoom2d", "pan2d", "lasso2d", "zoomIn2d", "zoomOut2d", "autoScale2d"]}, **kwargs)
+        "modeBarButtonsToRemove": ["zoom2d", "pan2d", "select2d", "lasso2d", "zoomIn2d", "zoomOut2d", "autoScale2d"]}, **kwargs)
     st.caption(ZOOM_HINT)
