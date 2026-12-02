@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 from datetime import date
-from src.utils.utils import _show_day_range_slider, _get_settings
+from src.utils.utils import _get_settings, _chart_zoom, _show_zoomable_chart
 from src.datasets.dates import filter_by_date_range, get_date_bounds
 from src.datasets.leverage import leverage_dataset
 from src.backtest.utils import plot_backtest, translate_operation_days_to_dates, plot_wallet_chart
@@ -98,18 +98,19 @@ def create_yields_input(entry_thresholds):
     return yield_targets, yield_values
 
 
-def render_backtest_result(start_day, end_day, strategy_params, input_dfs, result, costs):
+def render_backtest_result(strategy_params, input_dfs, result, costs):
     # Unpack strategy parameters
     initial_capital, strategy_key, entry_thresholds, rotate, risk_control, yield_targets, yield_values, debt_yield, allow_fractional = strategy_params
 
     # Translate operations tracked days to DataFrame dates, in order to plot them properly in the X-axis
     x1 = input_dfs["x1"]
-    x1_filtered = x1[(x1['Days'] >= start_day) & (x1['Days'] <= end_day)].copy()
     translated_ops = translate_operation_days_to_dates(st.session_state["df"], result)
 
-    # Plot input DataFrames with the performed operations (buy, rotate and sell)
-    fig = plot_backtest(x1_filtered, input_dfs["x2"], input_dfs["x3"], translated_ops)
-    st.plotly_chart(fig, width='stretch')
+    # Plot input DataFrames with the performed operations (buy, rotate and sell); zoomed in, from the first date of the window
+    window, log_y = _chart_zoom("backtest", x1["Date"])
+    shown = {a: filter_by_date_range(input_dfs[a], *window) if window else input_dfs[a] for a in ("x1", "x2", "x3")}
+    fig = plot_backtest(shown["x1"], shown["x2"], shown["x3"], translated_ops, log_y=log_y)
+    _show_zoomable_chart("backtest", fig, width='stretch')
 
     st.subheader(":material/analytics: Analysis of results")
     assets = []
@@ -123,7 +124,7 @@ def render_backtest_result(start_day, end_day, strategy_params, input_dfs, resul
     cash = result["cash"]
     total_value = cash + invested_value
 
-    # Compute final metrics over the whole backtest period (the days range slider only affects the chart)
+    # Compute final metrics over the whole backtest period (the chart zoom only changes what is shown)
     metrics = compute_metrics(result, x1, initial_capital, debt_yield, costs["fee_pct"], costs["min_fee"])
 
     # Final value of the strategy and of the base scenario, with their debt cost in red (3 per row so the amounts fit)
@@ -219,6 +220,8 @@ def run():
                                                        fee_pct=costs["fee_pct"], min_fee=costs["min_fee"], min_trade_value=costs["min_trade_value"])
             # Save the result together with the parameters and data used, so it is always rendered consistently
             st.session_state.backtest_run = {"params": strategy_params, "dates": dates, "costs": costs, "inputs": input_dfs, "result": strategy.backtest()}
+            # The chart of a new run shows all its dates
+            st.session_state.get("chart_zoom", {}).pop("backtest", None)
 
     # Show results of the last run
     last_run = st.session_state.get("backtest_run")
@@ -230,5 +233,4 @@ def run():
     if last_run["params"] != strategy_params or last_run["dates"] != dates or last_run["costs"] != costs:
         st.warning("Parameters have changed since the last run. Press **Run backtest** to update the results.")
 
-    start_day, end_day = _show_day_range_slider(last_run["inputs"]["x1"])
-    render_backtest_result(start_day, end_day, last_run["params"], last_run["inputs"], last_run["result"], last_run["costs"])
+    render_backtest_result(last_run["params"], last_run["inputs"], last_run["result"], last_run["costs"])

@@ -1,7 +1,8 @@
 import streamlit as st
 import pandas as pd
 from src.visualization import plot_timeseries, plot_combined_original_and_leveraged
-from src.utils.utils import _show_day_range_slider
+from src.utils.utils import _chart_zoom, _show_zoomable_chart
+from src.datasets.dates import filter_by_date_range
 
 
 def run():
@@ -17,21 +18,23 @@ def run():
         st.info("Select a plot to visualize data")
         st.stop()
 
-    # Add days range slider
-    start_day, end_day = _show_day_range_slider(df)
-    filtered = df[(df['Days'] >= start_day) & (df['Days'] <= end_day)].copy()
-    #st.write(f"Selected registers: {len(filtered)} — {start_date} a {end_date}")
-
     # Comparison between original and leveraged index
     if "Original vs Leveraged" in selected_plot:
         lev_L_str = selected_plot.split(" ")[-1]
         lev_df = st.session_state['leveraged_df'][lev_L_str]
-        fig = plot_combined_original_and_leveraged(orig=filtered, leveraged=lev_df, title=selected_plot)
-        st.plotly_chart(fig, width='content')
+        # Zoomed in, both series start at the first date of the window (rebased to 100 there)
+        window, log_y = _chart_zoom("comparison", df[date_col])
+        orig, lev = (filter_by_date_range(df, *window), filter_by_date_range(lev_df, *window)) if window else (df, lev_df)
+        fig = plot_combined_original_and_leveraged(orig=orig, leveraged=lev, title=selected_plot, log_y=log_y)
+        _show_zoomable_chart("comparison", fig, width='content')
         #st.markdown("Current parameters")
         #st.write(f"L = {lev_L}")
         #st.write(f"Knockout = {knockout}")
         st.download_button("Download leveraged dataset (CSV)", data=lev_df.to_csv(index=False).encode('utf-8'), file_name="leveraged.csv", mime="text/csv")
 
     if selected_plot == "Price over time":
-        st.plotly_chart(plot_timeseries(filtered, date_col=date_col, value_col="Adj Close", title=f"Price over time"), width='content')
+        # Zoomed in, the price is rebased to 100 at the first date of the window
+        window, log_y = _chart_zoom("price", df[date_col])
+        data = filter_by_date_range(df, *window) if window else df
+        fig = plot_timeseries(data, date_col=date_col, value_col="Adj Close", title="Price over time", log_y=log_y, normalize=window is not None)
+        _show_zoomable_chart("price", fig, width='content')

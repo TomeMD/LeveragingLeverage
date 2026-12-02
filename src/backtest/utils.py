@@ -1,6 +1,7 @@
 import pandas as pd
 from datetime import timedelta
 import plotly.graph_objects as go
+from src.visualization import set_y_scale, normalized_title
 
 
 def translate_operation_days_to_dates(df, operations):
@@ -82,7 +83,7 @@ def plot_wallet_chart(assets):
     return bar_fig
 
 
-def plot_backtest(df, df_x2, df_x3, operations, date_col="Date"):
+def plot_backtest(df, df_x2, df_x3, operations, date_col="Date", log_y=False):
     d1 = df[[date_col, "Adj Close"]].rename(columns={"Adj Close": "x1"})
     d2 = df_x2[[date_col, "Adj Close"]].rename(columns={"Adj Close": "x2"})
     d3 = df_x3[[date_col, "Adj Close"]].rename(columns={"Adj Close": "x3"})
@@ -123,6 +124,7 @@ def plot_backtest(df, df_x2, df_x3, operations, date_col="Date"):
     add_operations_trace(fig, merged, "x2_norm", x2_sells, "#e74c3c", "Sell", date_col, legendgroup="sell", showlegend=(not x1_sells))
     add_operations_trace(fig, merged, "x3_norm", x3_sells, "#e74c3c", "Sell", date_col, legendgroup="sell", showlegend=(not x1_sells and not x2_sells))
 
-    fig.update_layout(xaxis_title=date_col, yaxis_title="Normalized Value (%)", height=500, template="plotly_white")
+    fig.update_layout(xaxis_title=date_col, yaxis_title=normalized_title(merged[date_col].iloc[0]), height=500, template="plotly_white")
+    set_y_scale(fig, log_y)
 
     return fig
